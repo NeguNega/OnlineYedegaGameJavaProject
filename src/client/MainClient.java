@@ -1,24 +1,54 @@
+// MainClient.java
 package client;
 
-import UIHandler.UI;
-import javafx.application.Application;
-import javafx.scene.Scene;
-import javafx.stage.Stage;
+import network.ConnectionHandler;
+import network.Message;
+import network.MessageType;
 
-public class MainClient  extends Application {
+import java.net.Socket;
+
+public class MainClient {
 
     public static void main(String[] args) {
+        String host = "localhost";
+        int port = portGetter.Port.getPort();
 
-        launch(args);
-        System.out.println("and running!");
-    }
+        try {
 
-    public void start(Stage stage) {
+            Socket socket = new Socket(host, port);
 
-        stage.setTitle("Client");
-        stage.setResizable(false);
-        Scene scene = new Scene(new UI(stage));
-        stage.setScene(scene);
-        stage.show();
+            ConnectionHandler connection = new ConnectionHandler(socket);
+
+            System.out.println("Connected to server");
+
+
+            // LOGIN MESSAGE
+            connection.sendMessage(new Message(MessageType.LOGIN, "Negasi"));
+
+
+            // RECEIVE RESPONSE
+            Message response = connection.getMessage();
+
+            System.out.println("SERVER: " + response.getData());
+
+
+            // CHAT MESSAGE
+            connection.sendMessage(new Message(MessageType.CHAT, "Hello Server"));
+
+
+            // MOVE MESSAGE
+            connection.sendMessage(new Message(MessageType.MOVE, "(1,1) -> (1,2)"));
+
+
+            // DISCONNECT
+            connection.sendMessage(new Message(MessageType.DISCONNECT, "bye"));
+
+
+            connection.close();
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+        }
     }
 }
