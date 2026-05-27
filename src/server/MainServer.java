@@ -44,7 +44,7 @@ public class MainServer {
 
         } catch (IOException e) {
 
-            e.printStackTrace();
+            System.err.println(e.getMessage());
         }
     }
 }
