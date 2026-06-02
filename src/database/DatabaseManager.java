@@ -5,7 +5,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 
 public class DatabaseManager {
 
@@ -18,9 +17,9 @@ public class DatabaseManager {
     private static final String DB_URL = String.format(
             "jdbc:mysql://%s:%s/%s?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC",
             DB_HOST, DB_PORT, DB_NAME);
-    private static final String ADMIN_URL = String.format(
-            "jdbc:mysql://%s:%s/?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC",
-            DB_HOST, DB_PORT);
+//    private static final String ADMIN_URL = String.format(
+//            "jdbc:mysql://%s:%s/?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC",
+//            DB_HOST, DB_PORT);
 
     private static volatile boolean initialized = false;
     private static final Object INIT_LOCK = new Object();
