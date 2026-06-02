@@ -5,14 +5,17 @@ import java.util.Objects;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.HPos;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import network.ConnectionHandler;
 import network.Message;
@@ -35,20 +38,24 @@ public class MainClient extends Application {
 
         connectToServer();
 
+        // ---------------- UI CONTROLS ----------------
         Label title = new Label("YEDEGA BOARD GAME");
+        title.getStyleClass().add("title");
+
+        Label usernameLabel = new Label("Username");
+        Label passwordLabel = new Label("Password");
 
         TextField usernameField = new TextField();
-        usernameField.setPromptText("Username");
+        usernameField.setPromptText("Enter your username");
 
         PasswordField passwordField = new PasswordField();
-        passwordField.setPromptText("Password");
+        passwordField.setPromptText("Enter your password");
 
         Button loginButton = new Button("LOGIN");
         Button registerButton = new Button("REGISTER");
 
         Label status = new Label();
         status.setId("status");
-        status.setTextFill(Color.RED);
 
         // ---------------- LOGIN ----------------
         loginButton.setOnAction(e -> {
@@ -86,18 +93,33 @@ public class MainClient extends Application {
             status.setText("Registering...");
         });
 
-        // ---------------- UI ----------------
-        VBox box = new VBox(
-                12,
-                title,
-                usernameField,
-                passwordField,
-                loginButton,
-                registerButton,
-                status
-        );
+        // ---------------- UI LAYOUT ----------------
+        // Form grid: labels on the left, fields on the right
+        GridPane form = new GridPane();
+        form.setHgap(12);
+        form.setVgap(14);
+        form.setAlignment(Pos.CENTER);
 
+        ColumnConstraints labelCol = new ColumnConstraints();
+        labelCol.setHalignment(HPos.RIGHT);
+        labelCol.setMinWidth(80);
+
+        ColumnConstraints fieldCol = new ColumnConstraints();
+        fieldCol.setMinWidth(200);
+
+        form.getColumnConstraints().addAll(labelCol, fieldCol);
+
+        form.add(usernameLabel, 0, 0);
+        form.add(usernameField,  1, 0);
+        form.add(passwordLabel, 0, 1);
+        form.add(passwordField,  1, 1);
+
+        HBox buttons = new HBox(12, loginButton, registerButton);
+        buttons.setAlignment(Pos.CENTER);
+
+        VBox box = new VBox(18, title, form, buttons, status);
         box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(20));
 
         BorderPane root = new BorderPane(box);
 

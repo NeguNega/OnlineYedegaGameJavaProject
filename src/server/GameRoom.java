@@ -217,6 +217,10 @@ public class GameRoom {
 
         finished = true;
 
+        // Send the final board state first so clients see the winning
+        // piece placed/moved before the win message arrives.
+        sendBoardState();
+
         String lineData = serializeLine(winningLine);
 
         for (int i = 0; i < players.size(); i++) {
