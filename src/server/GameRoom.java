@@ -49,6 +49,9 @@ public class GameRoom {
             ));
         }
 
+        // Notify all lobby clients that these players are now busy
+        ServerState.broadcastOnlinePlayers();
+
         sendBoardState();
     }
 
@@ -205,6 +208,9 @@ public class GameRoom {
 
             player.setGameRoom(null);
         }
+
+        // Notify all lobby clients that these players are available again
+        ServerState.broadcastOnlinePlayers();
     }
 
     private void finishGame(int winnerPlayerNumber, String reason, int[][] winningLine) {
@@ -232,6 +238,9 @@ public class GameRoom {
 
             player.setGameRoom(null);
         }
+
+        // Notify all lobby clients that these players are available again
+        ServerState.broadcastOnlinePlayers();
     }
 
     private void broadcast(Message message) {

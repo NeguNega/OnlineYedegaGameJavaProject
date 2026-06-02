@@ -23,7 +23,6 @@ public class LobbyView {
     private final Label status;
     private final Button playButton;
     private final ListView<String> onlinePlayers = new ListView<>();
-
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
@@ -31,6 +30,9 @@ public class LobbyView {
     private int lastBoardSize = 3;
     private int lastPlayers = 2;
     private boolean running = true;
+
+    // Ensures invite dialogs are shown one at a time on the FX thread
+    private volatile boolean showingInviteDialog = false;
 
     public LobbyView(ConnectionHandler connection, Stage stage, Runnable onLogout) {
 
@@ -64,9 +66,31 @@ public class LobbyView {
 
         status = new Label("Select mode and click PLAY");
 
-        // enable invite button only when a player is selected
+        // Custom cell: show display name, gray out busy players, block their selection
+        onlinePlayers.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setDisable(false);
+                    setStyle("");
+                } else {
+                    boolean busy = item.endsWith(":busy");
+                    String displayName = item.contains(":") ? item.split(":")[0] : item;
+                    setText(busy ? displayName + " (in game)" : displayName);
+                    setDisable(busy);
+                    setStyle(busy ? "-fx-text-fill: gray; -fx-opacity: 0.6;" : "");
+                }
+            }
+        });
+
+        // enable invite button only when an available (non-busy) player is selected
         onlinePlayers.getSelectionModel().selectedItemProperty().addListener(
-                (obs, oldVal, newVal) -> inviteButton.setDisable(newVal == null)
+                (obs, oldVal, newVal) -> {
+                    boolean available = newVal != null && !newVal.endsWith(":busy");
+                    inviteButton.setDisable(!available);
+                }
         );
 
         // ---------------- PLAY ONLINE ----------------
@@ -105,11 +129,13 @@ public class LobbyView {
                 return;
             }
 
-            connection.sendMessage(
-                    new Message(MessageType.GAME_REQUEST, selected)
-            );
+            // strip the ":available" / ":busy" suffix before sending
+            String targetName = selected.contains(":") ? selected.split(":")[0] : selected;
 
-            status.setText("Invite sent to " + selected);
+            connection.sendMessage(
+                    new Message(MessageType.GAME_REQUEST, targetName)
+            );
+            // status will be updated by the JOIN_GAME response from the server
         });
 
         // ---------------- LOGOUT ----------------
@@ -233,26 +259,7 @@ public class LobbyView {
 
                         String fromUser = String.valueOf(message.getData());
 
-                        Platform.runLater(() -> {
-
-                            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                            alert.setTitle("Game Invite");
-                            alert.setHeaderText(fromUser + " invited you to a game");
-
-                            if (alert.showAndWait().isPresent()
-                                    && alert.getResult() == ButtonType.OK) {
-
-                                connection.sendMessage(
-                                        new Message(MessageType.GAME_ACCEPT, fromUser)
-                                );
-
-                            } else {
-
-                                connection.sendMessage(
-                                        new Message(MessageType.GAME_REJECT, fromUser)
-                                );
-                            }
-                        });
+                        Platform.runLater(() -> showInviteDialog(fromUser));
                     }
 
                     case WIN -> Platform.runLater(() -> {
@@ -395,5 +402,30 @@ public class LobbyView {
         );
 
         goBackToLobby();
+    }
+
+    // ---------------- INVITE DIALOG ----------------
+    // Shown on the FX thread; ignored if a dialog is already open
+    // (the server queues invites and sends the next one after accept/reject).
+    private void showInviteDialog(String fromUser) {
+        if (showingInviteDialog) {
+            // Already showing one — server will re-send after current dialog resolves
+            return;
+        }
+        showingInviteDialog = true;
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle("Game Invite");
+        alert.setHeaderText(fromUser + " invited you to a game");
+
+        alert.showAndWait().ifPresent(result -> {
+            if (result == ButtonType.OK) {
+                connection.sendMessage(new Message(MessageType.GAME_ACCEPT, fromUser));
+            } else {
+                connection.sendMessage(new Message(MessageType.GAME_REJECT, fromUser));
+            }
+        });
+
+        showingInviteDialog = false;
     }
 }

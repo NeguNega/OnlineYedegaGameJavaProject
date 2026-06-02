@@ -26,6 +26,10 @@ public class ClientHandler implements Runnable {
         this.gameRoom = gameRoom;
     }
 
+    public boolean isInGame() {
+        return gameRoom != null;
+    }
+
     @Override
     public void run() {
 
@@ -86,9 +90,11 @@ public class ClientHandler implements Runnable {
 
         String requesterUsername = String.valueOf(message.getData());
 
-        ClientHandler requester =
-                ServerState.getClientByUsername(requesterUsername);
+        // Remove this specific requester from the queue
+        ServerState.removeInvite(this.username, requesterUsername);
 
+        // Notify the requester
+        ClientHandler requester = ServerState.getClientByUsername(requesterUsername);
         if (requester != null) {
             requester.send(new Message(
                     MessageType.ERROR,
@@ -96,55 +102,86 @@ public class ClientHandler implements Runnable {
             ));
         }
 
-        ServerState.pendingInvites.remove(this.username);
+        // If there are more pending invites for this target, forward the next one
+        sendNextPendingInvite();
     }
 
     private void handleGameAccept(Message message) {
 
         String requesterUsername = String.valueOf(message.getData());
 
-        ClientHandler requester =
-                ServerState.getClientByUsername(requesterUsername);
+        synchronized (ServerState.class) {
 
-        if (requester == null) {
-            send(new Message(MessageType.ERROR, "Requester not found"));
-            return;
+            // Guard: target must not already be in a game
+            if (this.isInGame()) {
+                send(new Message(MessageType.ERROR, "You are already in a game"));
+                // notify remaining requesters they missed out
+                ServerState.cancelInvitesFor(this.username);
+                return;
+            }
+
+            ClientHandler requester = ServerState.getClientByUsername(requesterUsername);
+
+            if (requester == null || requester.isInGame()) {
+                send(new Message(MessageType.ERROR, "Player is no longer available"));
+                // remove this stale invite and try the next one
+                ServerState.removeInvite(this.username, requesterUsername);
+                sendNextPendingInvite();
+                return;
+            }
+
+            // Consume accepted invite and cancel any remaining ones for this target
+            ServerState.cancelInvitesFor(this.username);
+
+            // Create the game room
+            List<ClientHandler> players = List.of(requester, this);
+            GameRoom room = new GameRoom(players, 3);
+            requester.setGameRoom(room);
+            this.setGameRoom(room);
+            room.startGame();
         }
-
-        // remove invite
-        ServerState.pendingInvites.remove(this.username);
-
-        // create game room directly (NO QUEUE)
-        List<ClientHandler> players = List.of(requester, this);
-
-        GameRoom room = new GameRoom(players, 3); // default or pass board size
-
-        requester.setGameRoom(room);
-        this.setGameRoom(room);
-
-        room.startGame();
     }
 
     private void handleGameRequest(Message message) {
 
         String targetUsername = String.valueOf(message.getData());
 
-        ClientHandler target =
-                ServerState.getClientByUsername(targetUsername);
+        ClientHandler target = ServerState.getClientByUsername(targetUsername);
 
         if (target == null) {
             send(new Message(MessageType.ERROR, "Player not found"));
             return;
         }
 
-        // store invite
-        ServerState.pendingInvites.put(targetUsername, this.username);
+        if (target.isInGame()) {
+            send(new Message(MessageType.ERROR, targetUsername + " is already in a game"));
+            return;
+        }
 
-        // forward request
-        target.send(new Message(
-                MessageType.GAME_REQUEST,
-                this.username
-        ));
+        boolean added = ServerState.addInvite(targetUsername, this.username);
+
+        if (!added) {
+            send(new Message(MessageType.ERROR, targetUsername + " is not available"));
+            return;
+        }
+
+        // Only forward the invite immediately if this is the only one in the queue
+        // (otherwise the target is already seeing a prior invite dialog)
+        if (this.username.equals(ServerState.peekInvite(targetUsername))) {
+            target.send(new Message(MessageType.GAME_REQUEST, this.username));
+        }
+
+        send(new Message(MessageType.JOIN_GAME, "Invite sent to " + targetUsername));
+    }
+
+    /**
+     * After a reject (or a stale accept), send the next queued invite to this player.
+     */
+    private void sendNextPendingInvite() {
+        String nextRequester = ServerState.peekInvite(this.username);
+        if (nextRequester != null) {
+            this.send(new Message(MessageType.GAME_REQUEST, nextRequester));
+        }
     }
 
     private void onMove(Message message) {
@@ -289,7 +326,8 @@ public class ClientHandler implements Runnable {
             if (client != this && client.getUsername() != null) {
 
                 if (sb.length() > 0) sb.append(",");
-                sb.append(client.getUsername());
+                String status = client.isInGame() ? "busy" : "available";
+                sb.append(client.getUsername()).append(":").append(status);
 
             }
         }
