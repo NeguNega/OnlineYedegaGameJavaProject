@@ -1,128 +1,105 @@
 package database;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
 
+/**
+ * Handles all MySQL database interactions for user accounts.
+ *
+ * Connection settings are read from environment variables so the app can be
+ * configured without recompiling:
+ *   YEDEGA_DB_HOST, YEDEGA_DB_PORT, YEDEGA_DB_NAME, YEDEGA_DB_USER, YEDEGA_DB_PASSWORD
+ * Defaults target a local MySQL instance with database "yedega_game".
+ *
+ * Prerequisites: the database and the users table must already exist.
+ * Required schema:
+ *   CREATE TABLE users (
+ *       id       INT AUTO_INCREMENT PRIMARY KEY,
+ *       username VARCHAR(255) NOT NULL UNIQUE,
+ *       password VARCHAR(255) NOT NULL
+ *   );
+ *
+ * Note: passwords are stored in plain text. Hashing (e.g. BCrypt) should be
+ * added before any production use.
+ */
 public class DatabaseManager {
 
-    private static final String DB_HOST = System.getenv().getOrDefault("YEDEGA_DB_HOST", "localhost");
-    private static final String DB_PORT = System.getenv().getOrDefault("YEDEGA_DB_PORT", "3306");
-    private static final String DB_NAME = System.getenv().getOrDefault("YEDEGA_DB_NAME", "yedega_game");
-    private static final String DB_USER = System.getenv().getOrDefault("YEDEGA_DB_USER", "root");
+    private static final String DB_HOST     = System.getenv().getOrDefault("YEDEGA_DB_HOST",     "localhost");
+    private static final String DB_PORT     = System.getenv().getOrDefault("YEDEGA_DB_PORT",     "3306");
+    private static final String DB_NAME     = System.getenv().getOrDefault("YEDEGA_DB_NAME",     "yedega_game");
+    private static final String DB_USER     = System.getenv().getOrDefault("YEDEGA_DB_USER",     "root");
     private static final String DB_PASSWORD = System.getenv().getOrDefault("YEDEGA_DB_PASSWORD", "root123");
 
     private static final String DB_URL = String.format(
             "jdbc:mysql://%s:%s/%s?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC",
             DB_HOST, DB_PORT, DB_NAME);
-//    private static final String ADMIN_URL = String.format(
-//            "jdbc:mysql://%s:%s/?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC",
-//            DB_HOST, DB_PORT);
 
     private static volatile boolean initialized = false;
     private static final Object INIT_LOCK = new Object();
 
-    private DatabaseManager() {
-    }
+    private DatabaseManager() {}
 
     /**
-     * Ensure the MySQL database and users table exist. Called once at
-     * startup to create the database and schema if they don't already exist.
+     * Loads the JDBC driver once. Uses double-checked locking so this is
+     * safe to call from multiple threads.
      */
     private static void ensureInitialized() {
-        if (initialized) {
-            return;
-        }
+        if (initialized) return;
         synchronized (INIT_LOCK) {
-            if (initialized) {
-                return;
-            }
-
+            if (initialized) return;
             try {
                 Class.forName("com.mysql.cj.jdbc.Driver");
             } catch (ClassNotFoundException e) {
-                System.err.println("MySQL JDBC driver not found: " + e.getMessage());
                 throw new RuntimeException("MySQL JDBC driver not found", e);
             }
-
-//            try (Connection connection = DriverManager.getConnection(ADMIN_URL, DB_USER, DB_PASSWORD);
-//                 Statement statement = connection.createStatement()) {
-//                statement.executeUpdate("CREATE DATABASE IF NOT EXISTS " + DB_NAME
-//                        + " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-//                System.out.println("Database " + DB_NAME + " is ready.");
-//            } catch (SQLException e) {
-//                System.err.println("Failed to create database: " + e.getMessage());
-//                throw new RuntimeException("Database creation failed", e);
-//            }
-
-//            try (Connection connection = getConnection();
-//                 Statement statement = connection.createStatement()) {
-//                statement.executeUpdate("CREATE TABLE IF NOT EXISTS users ("
-//                        + "id INT AUTO_INCREMENT PRIMARY KEY, "
-//                        + "username VARCHAR(255) NOT NULL UNIQUE, "
-//                        + "password VARCHAR(255) NOT NULL"
-//                        + ")");
-//                System.out.println("Table users is ready.");
-//            } catch (SQLException e) {
-//                System.err.println("Failed to create users table: " + e.getMessage());
-//                throw new RuntimeException("Users table initialization failed", e);
-//            }
-
             initialized = true;
         }
     }
 
-    /**
-     * Get a MySQL connection to the yedega_game database.
-     *
-     * @return active MySQL connection
-     * @throws SQLException if connection fails
-     */
+    /** Opens and returns a new connection to the database. */
     private static Connection getConnection() throws SQLException {
         return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
     }
 
-
+    /**
+     * Registers a new user.
+     * @return {@code true} if created, {@code false} if the username already exists.
+     */
     public static synchronized boolean register(String username, String password) {
         ensureInitialized();
-
         String sql = "INSERT INTO users (username, password) VALUES (?, ?)";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, username);
-            statement.setString(2, password);
-            statement.executeUpdate();
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            stmt.executeUpdate();
             return true;
         } catch (SQLException e) {
+            // SQL state 23xxx = integrity constraint violation (duplicate username)
             if (e.getSQLState() != null && e.getSQLState().startsWith("23")) {
                 return false;
             }
-            System.err.println("Register Error: " + e.getMessage());
+            System.err.println("Register error: " + e.getMessage());
             return false;
         }
     }
 
-
+    /**
+     * Validates login credentials.
+     * @return {@code true} if the username exists and the password matches.
+     */
     public static synchronized boolean login(String username, String password) {
         ensureInitialized();
-
         String sql = "SELECT password FROM users WHERE username = ?";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, username);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) {
-                    return false;
-                }
-                String storedPassword = resultSet.getString("password");
-                return storedPassword != null && storedPassword.equals(password);
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, username);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) return false;
+                String stored = rs.getString("password");
+                return stored != null && stored.equals(password);
             }
         } catch (SQLException e) {
-            System.err.println("Login Error: " + e.getMessage());
+            System.err.println("Login error: " + e.getMessage());
             return false;
         }
     }

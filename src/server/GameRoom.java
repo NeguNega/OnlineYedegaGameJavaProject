@@ -8,55 +8,63 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Manages a single active game between two or three players.
+ *
+ * The game has two phases:
+ *   1. Placement — each player places pieces one per turn until all pieces are on the board.
+ *   2. Movement  — players move pieces one legal step per turn.
+ *
+ * Win conditions:
+ *   - Fill an entire row, column, or main diagonal ("straight line win").
+ *   - Leave an opponent with no legal moves ("blocking win").
+ *
+ * Board state is broadcast to all players after every valid move.
+ * The final board state is always sent before the WIN message so clients
+ * can render the winning piece before the result is displayed.
+ */
 public class GameRoom {
 
     private final List<ClientHandler> players;
     private final Map<ClientHandler, Integer> playerNumbers = new HashMap<>();
 
     private final Board board;
-    private final int maxPiecesPerPlayer;
-    private final int[] placedCount;
+    private final int maxPiecesPerPlayer;  // 3 for 3x3 board, 5 for 5x5 board
+    private final int[] placedCount;       // pieces placed so far, indexed by player number
 
-    private int currentTurn = 1;
+    private int currentTurn = 1;           // player number whose turn it is
     private boolean placementPhase = true;
     private boolean finished = false;
 
     public GameRoom(List<ClientHandler> players, int boardSize) {
-
         this.players = new ArrayList<>(players);
-
         this.board = new Board(boardSize);
         this.maxPiecesPerPlayer = boardSize == 3 ? 3 : 5;
-        this.placedCount = new int[players.size() + 1];
+        this.placedCount = new int[players.size() + 1]; // 1-indexed
 
         for (int i = 0; i < players.size(); i++) {
             playerNumbers.put(players.get(i), i + 1);
         }
     }
 
+    /** Sends START_GAME to all players, broadcasts busy status, and sends the initial board. */
     public void startGame() {
-
         for (int i = 0; i < players.size(); i++) {
-
             ClientHandler player = players.get(i);
             int playerNumber = i + 1;
-
             player.setGameRoom(this);
-
             player.send(new Message(
                     MessageType.START_GAME,
                     playerNumber + "|" + board.getSize() + "|" + players.size()
             ));
         }
-
-        // Notify all lobby clients that these players are now busy
+        // Tell the lobby that these players are now busy
         ServerState.broadcastOnlinePlayers();
-
         sendBoardState();
     }
 
+    /** Receives a move string from a client and routes it to the correct phase handler. */
     public synchronized void handleMove(ClientHandler player, String data) {
-
         if (finished) return;
 
         Integer playerNum = playerNumbers.get(player);
@@ -74,8 +82,10 @@ public class GameRoom {
         }
     }
 
-    private void placementMove(ClientHandler player, String data, int playerNum) {
+    // ---- Placement phase ----
 
+    /** Parses "row,col" and places the current player's piece. */
+    private void placementMove(ClientHandler player, String data, int playerNum) {
         String[] parts = data.split(",");
         if (parts.length != 2) {
             player.send(new Message(MessageType.ERROR, "Use row,col"));
@@ -83,7 +93,6 @@ public class GameRoom {
         }
 
         int row, col;
-
         try {
             row = Integer.parseInt(parts[0].trim());
             col = Integer.parseInt(parts[1].trim());
@@ -104,15 +113,11 @@ public class GameRoom {
             return;
         }
 
+        // Check if all players have placed all their pieces → switch to movement phase
         boolean allPlaced = true;
-
         for (int i = 1; i <= players.size(); i++) {
-            if (placedCount[i] < maxPiecesPerPlayer) {
-                allPlaced = false;
-                break;
-            }
+            if (placedCount[i] < maxPiecesPerPlayer) { allPlaced = false; break; }
         }
-
         if (allPlaced) {
             placementPhase = false;
             broadcast(new Message(MessageType.PHASE_CHANGE, "MOVE"));
@@ -122,8 +127,10 @@ public class GameRoom {
         sendBoardState();
     }
 
-    private void movementMove(ClientHandler player, String data, int playerNum) {
+    // ---- Movement phase ----
 
+    /** Parses "fromRow,fromCol,toRow,toCol" and moves the current player's piece. */
+    private void movementMove(ClientHandler player, String data, int playerNum) {
         String[] parts = data.split(",");
         if (parts.length != 4) {
             player.send(new Message(MessageType.ERROR, "Use fromRow,fromCol,toRow,toCol"));
@@ -131,7 +138,6 @@ public class GameRoom {
         }
 
         int fr, fc, tr, tc;
-
         try {
             fr = Integer.parseInt(parts[0].trim());
             fc = Integer.parseInt(parts[1].trim());
@@ -152,9 +158,9 @@ public class GameRoom {
             return;
         }
 
+        // Check if any opponent is now completely blocked → blocking win
         for (int i = 1; i <= players.size(); i++) {
             if (i == playerNum) continue;
-
             if (!board.hasMoves(i)) {
                 finishGame(playerNum, "Blocking win", null);
                 return;
@@ -165,28 +171,13 @@ public class GameRoom {
         sendBoardState();
     }
 
-    private void sendBoardState() {
+    // ---- Game end ----
 
-        String data =
-                boardToString(board.getGrid())
-                        + "|"
-                        + currentTurn
-                        + "|"
-                        + placementPhase;
-
-        broadcast(new Message(MessageType.GAME_STATE, data));
-    }
-
-    private void switchTurn() {
-        currentTurn++;
-
-        if (currentTurn > players.size()) {
-            currentTurn = 1;
-        }
-    }
-
+    /**
+     * Called when a player voluntarily leaves mid-game.
+     * The remaining player(s) win automatically.
+     */
     public synchronized void leaveGame(ClientHandler quitter) {
-
         if (finished) return;
 
         Integer quitterNum = playerNumbers.get(quitter);
@@ -195,56 +186,61 @@ public class GameRoom {
         finished = true;
 
         for (int i = 0; i < players.size(); i++) {
-
             ClientHandler player = players.get(i);
             int number = i + 1;
-
             if (number == quitterNum) {
                 player.send(new Message(MessageType.WIN, "You left the match#"));
             } else {
                 player.send(new Message(MessageType.WIN,
                         "Player " + quitterNum + " left. You win.#"));
             }
-
             player.setGameRoom(null);
         }
 
-        // Notify all lobby clients that these players are available again
+        // Tell the lobby that these players are available again
         ServerState.broadcastOnlinePlayers();
     }
 
+    /**
+     * Ends the game with a declared winner.
+     * The final board state is broadcast first so clients render the
+     * winning piece before the WIN message arrives.
+     */
     private void finishGame(int winnerPlayerNumber, String reason, int[][] winningLine) {
-
         finished = true;
 
-        // Send the final board state first so clients see the winning
-        // piece placed/moved before the win message arrives.
+        // Send final board before the win message so the winning piece is visible
         sendBoardState();
 
         String lineData = serializeLine(winningLine);
 
         for (int i = 0; i < players.size(); i++) {
-
             int number = i + 1;
             ClientHandler player = players.get(i);
-
             if (number == winnerPlayerNumber) {
-                player.send(new Message(
-                        MessageType.WIN,
-                        "You win: " + reason + "#" + lineData
-                ));
+                player.send(new Message(MessageType.WIN, "You win: " + reason + "#" + lineData));
             } else {
-                player.send(new Message(
-                        MessageType.WIN,
-                        "You lose: player " + winnerPlayerNumber + " won#" + lineData
-                ));
+                player.send(new Message(MessageType.WIN,
+                        "You lose: player " + winnerPlayerNumber + " won#" + lineData));
             }
-
             player.setGameRoom(null);
         }
 
-        // Notify all lobby clients that these players are available again
+        // Tell the lobby that these players are available again
         ServerState.broadcastOnlinePlayers();
+    }
+
+    // ---- Helpers ----
+
+    private void sendBoardState() {
+        String data = boardToString(board.getGrid())
+                + "|" + currentTurn
+                + "|" + placementPhase;
+        broadcast(new Message(MessageType.GAME_STATE, data));
+    }
+
+    private void switchTurn() {
+        currentTurn = (currentTurn % players.size()) + 1;
     }
 
     private void broadcast(Message message) {
@@ -253,35 +249,24 @@ public class GameRoom {
         }
     }
 
+    /** Serialises the grid as "v v v;v v v;..." (rows separated by ';'). */
     private String boardToString(int[][] grid) {
-
         StringBuilder sb = new StringBuilder();
-
         for (int[] row : grid) {
-            for (int cell : row) {
-                sb.append(cell).append(" ");
-            }
+            for (int cell : row) sb.append(cell).append(" ");
             sb.append(";");
         }
-
         return sb.toString();
     }
 
+    /** Serialises winning line coordinates as "r0,c0;r1,c1;...". */
     private String serializeLine(int[][] line) {
-
         if (line == null || line.length == 0) return "";
-
         StringBuilder sb = new StringBuilder();
-
         for (int i = 0; i < line.length; i++) {
-
             if (i > 0) sb.append(";");
-
-            sb.append(line[i][0])
-                    .append(",")
-                    .append(line[i][1]);
+            sb.append(line[i][0]).append(",").append(line[i][1]);
         }
-
         return sb.toString();
     }
 }
