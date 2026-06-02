@@ -3,10 +3,13 @@ package client;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import network.ConnectionHandler;
 import network.Message;
 import network.MessageType;
@@ -18,22 +21,33 @@ public class GameView {
     private final int size;
     private final int totalPlayers;
     private final int myPlayerNumber;
+    private final Runnable onReplay;
+    private final Runnable onBackToLobby;
 
     private final int[][] board;
     private boolean myTurn = false;
     private boolean placementPhase = true;
+    private boolean gameFinished = false;
     private int selectedRow = -1;
     private int selectedCol = -1;
 
     private final Label turnLabel;
     private final Label phaseLabel;
     private final Label statusLabel;
+    private final HBox postGameActions;
 
-    public GameView(ConnectionHandler connection, int playerNumber, int boardSize, int totalPlayers) {
+    public GameView(ConnectionHandler connection,
+                    int playerNumber,
+                    int boardSize,
+                    int totalPlayers,
+                    Runnable onReplay,
+                    Runnable onBackToLobby) {
         this.connection = connection;
         this.myPlayerNumber = playerNumber;
         this.size = boardSize;
         this.totalPlayers = totalPlayers;
+        this.onReplay = onReplay;
+        this.onBackToLobby = onBackToLobby;
         this.board = new int[size][size];
 
         this.boardUI = new GridPane();
@@ -42,6 +56,14 @@ public class GameView {
         this.turnLabel = new Label("Waiting...");
         this.phaseLabel = new Label("Placement phase");
         this.statusLabel = new Label("You are player " + myPlayerNumber);
+        Button replayButton = new Button("Replay");
+        Button backButton = new Button("Back to Lobby");
+        replayButton.setOnAction(e -> this.onReplay.run());
+        backButton.setOnAction(e -> this.onBackToLobby.run());
+        this.postGameActions = new HBox(12, replayButton, backButton);
+        this.postGameActions.setAlignment(Pos.CENTER);
+        this.postGameActions.setVisible(false);
+        this.postGameActions.setManaged(false);
 
         drawBoard();
 
@@ -53,8 +75,10 @@ public class GameView {
         BorderPane.setAlignment(phaseLabel, Pos.CENTER);
         root.setTop(top);
         root.setCenter(boardUI);
-        root.setBottom(statusLabel);
-        BorderPane.setAlignment(statusLabel, Pos.CENTER);
+        VBox bottom = new VBox(8, statusLabel, postGameActions);
+        bottom.setAlignment(Pos.CENTER);
+        root.setBottom(bottom);
+        BorderPane.setAlignment(bottom, Pos.CENTER);
 
         this.scene = new Scene(root, 560, 560);
     }
@@ -104,6 +128,11 @@ public class GameView {
     }
 
     private void handleClick(int row, int col) {
+        if (gameFinished) {
+            statusLabel.setText("Game finished. Choose Replay or Back to Lobby.");
+            return;
+        }
+
         if (!myTurn) {
             statusLabel.setText("Not your turn");
             return;
@@ -194,6 +223,20 @@ public class GameView {
                 }
             }
         });
+    }
+
+    public void showPostGameActions() {
+        Runnable update = () -> {
+            gameFinished = true;
+            myTurn = false;
+            postGameActions.setVisible(true);
+            postGameActions.setManaged(true);
+        };
+        if (Platform.isFxApplicationThread()) {
+            update.run();
+        } else {
+            Platform.runLater(update);
+        }
     }
 
     private String getSymbol(int player) {

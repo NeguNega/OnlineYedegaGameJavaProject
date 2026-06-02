@@ -18,9 +18,12 @@ public class LobbyView {
     private final ConnectionHandler connection;
     private final Stage stage;
     private final Label status;
+    private final Button playButton;
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
+    private int lastBoardSize = 3;
+    private int lastPlayers = 2;
 
     public LobbyView(ConnectionHandler connection, Stage stage) {
         this.connection = connection;
@@ -45,12 +48,14 @@ public class LobbyView {
         });
         playersBox.setDisable(true);
 
-        Button playButton = new Button("PLAY");
+        playButton = new Button("PLAY");
         status = new Label("Select mode and click PLAY");
 
         playButton.setOnAction(e -> {
             int board = boardBox.getValue();
             int players = playersBox.getValue();
+            lastBoardSize = board;
+            lastPlayers = players;
             connection.sendMessage(new Message(MessageType.JOIN_GAME, board + "," + players));
             status.setText("Searching room " + board + "x" + board + " (" + players + " players)...");
             playButton.setDisable(true);
@@ -98,6 +103,7 @@ public class LobbyView {
                     case WIN -> Platform.runLater(() -> {
                         if (gameView != null) {
                             gameView.setStatus(String.valueOf(message.getData()));
+                            gameView.showPostGameActions();
                         } else {
                             status.setText(String.valueOf(message.getData()));
                         }
@@ -128,9 +134,18 @@ public class LobbyView {
         int playerNumber = Integer.parseInt(parts[0]);
         int boardSize = Integer.parseInt(parts[1]);
         int totalPlayers = Integer.parseInt(parts[2]);
+        lastBoardSize = boardSize;
+        lastPlayers = totalPlayers;
 
         Platform.runLater(() -> {
-            gameView = new GameView(connection, playerNumber, boardSize, totalPlayers);
+            gameView = new GameView(
+                    connection,
+                    playerNumber,
+                    boardSize,
+                    totalPlayers,
+                    this::requestReplay,
+                    this::goBackToLobby
+            );
             if (pendingGameState != null) {
                 gameView.updateBoard(pendingGameState);
                 pendingGameState = null;
@@ -141,5 +156,20 @@ public class LobbyView {
             }
             stage.setScene(gameView.getScene());
         });
+    }
+
+    private void requestReplay() {
+        connection.sendMessage(new Message(MessageType.JOIN_GAME, lastBoardSize + "," + lastPlayers));
+        status.setText("Searching rematch " + lastBoardSize + "x" + lastBoardSize + " (" + lastPlayers + " players)...");
+        playButton.setDisable(true);
+        stage.setScene(scene);
+        gameView = null;
+    }
+
+    private void goBackToLobby() {
+        status.setText("Select mode and click PLAY");
+        playButton.setDisable(false);
+        stage.setScene(scene);
+        gameView = null;
     }
 }
