@@ -22,7 +22,6 @@ public class LobbyView {
     private final Stage stage;
     private final Label status;
     private final Button playButton;
-    private final Runnable onLogout;
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
@@ -31,7 +30,6 @@ public class LobbyView {
     private boolean running;
 
     public LobbyView(ConnectionHandler connection, Stage stage, Runnable onLogout) {
-        this.onLogout = onLogout;
         this.connection = connection;
         this.stage = stage;
 

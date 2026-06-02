@@ -31,7 +31,7 @@ public class MainClient extends Application {
     }
 
     @Override
-    public void start(Stage stage) throws Exception {
+    public void start(Stage stage) {
 
         connectToServer();
 
@@ -150,7 +150,7 @@ public class MainClient extends Application {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            System.err.println(e.getMessage());
         }
     }
 }
