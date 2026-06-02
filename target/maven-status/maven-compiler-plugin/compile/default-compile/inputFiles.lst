@@ -1,0 +1,16 @@
+C:\Users\hp\Desktop\YedegaBoardGame\src\client\GameView.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\client\LobbyView.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\client\MainClient.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\database\DatabaseManager.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\Main.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\model\User.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\network\ConnectionHandler.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\network\Message.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\network\MessageType.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\portGetter\Port.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\server\Board.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\server\ClientHandler.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\server\GameRoom.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\server\MainServer.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\server\ServerState.java
+C:\Users\hp\Desktop\YedegaBoardGame\src\UIHandler\UI.java

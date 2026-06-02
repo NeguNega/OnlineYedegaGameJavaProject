@@ -1,0 +1,20 @@
+// MessageType.java
+package network;
+
+import java.io.Serializable;
+
+public enum MessageType implements Serializable {
+
+    LOGIN,
+    REGISTER,
+    MOVE,
+    CHAT,
+    START_GAME,
+    GAME_STATE,
+    WIN,
+    ERROR,
+    DISCONNECT,
+    GET_PLAYERS,
+    JOIN_GAME,
+    PHASE_CHANGE
+}

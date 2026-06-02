@@ -2,8 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/YedegaBoardGame.iml" filepath="$PROJECT_DIR$/YedegaBoardGame.iml" />
-      <module fileurl="file://$USER_HOME$/Desktop/JavaProject/src/portGetter/portGetter.iml" filepath="$USER_HOME$/Desktop/JavaProject/src/portGetter/portGetter.iml" />
+      <module fileurl="file://$PROJECT_DIR$/../JavaProject/src/portGetter/portGetter.iml" filepath="$PROJECT_DIR$/../JavaProject/src/portGetter/portGetter.iml" />
     </modules>
   </component>
 </project>

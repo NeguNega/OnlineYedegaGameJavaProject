@@ -1,0 +1,222 @@
+package server;
+
+public class Board {
+
+    private int size;
+    private int[][] grid;
+
+    // 0 = empty
+    // 1 = player1
+    // 2 = player2
+    // 3 = player3
+
+    public Board(int size) {
+
+        this.size = size;
+
+        grid = new int[size][size];
+    }
+
+    public int getSize() {
+        return size;
+    }
+
+    public int[][] getGrid() {
+        return grid;
+    }
+
+    // -------------------
+    // PLACE PIECE
+    // -------------------
+
+    public boolean place(int row, int col, int player) {
+
+        if (!insideBoard(row, col)) {
+            return false;
+        }
+
+        if (grid[row][col] != 0) {
+            return false;
+        }
+
+        grid[row][col] = player;
+
+        return true;
+    }
+
+    // -------------------
+    // MOVE PIECE
+    // -------------------
+
+    public boolean move(int fromRow,
+                        int fromCol,
+                        int toRow,
+                        int toCol,
+                        int player) {
+
+        if (!insideBoard(fromRow, fromCol)
+                || !insideBoard(toRow, toCol)) {
+
+            return false;
+        }
+
+        // must own piece
+        if (grid[fromRow][fromCol] != player) {
+            return false;
+        }
+
+        // destination empty
+        if (grid[toRow][toCol] != 0) {
+            return false;
+        }
+
+        int dr = Math.abs(fromRow - toRow);
+        int dc = Math.abs(fromCol - toCol);
+
+        boolean adjacent =
+                (dr <= 1 && dc <= 1);
+
+        boolean sameCell =
+                (dr == 0 && dc == 0);
+
+        if (!adjacent || sameCell) {
+            return false;
+        }
+
+        grid[fromRow][fromCol] = 0;
+
+        grid[toRow][toCol] = player;
+
+        return true;
+    }
+
+    // -------------------
+    // CHECK WIN
+    // -------------------
+
+    public boolean checkWin(int player) {
+
+        // rows
+
+        for (int r = 0; r < size; r++) {
+
+            boolean win = true;
+
+            for (int c = 0; c < size; c++) {
+
+                if (grid[r][c] != player) {
+
+                    win = false;
+
+                    break;
+                }
+            }
+
+            if (win) {
+                return true;
+            }
+        }
+
+        // columns
+
+        for (int c = 0; c < size; c++) {
+
+            boolean win = true;
+
+            for (int r = 0; r < size; r++) {
+
+                if (grid[r][c] != player) {
+
+                    win = false;
+
+                    break;
+                }
+            }
+
+            if (win) {
+                return true;
+            }
+        }
+
+        // main diagonal
+
+        boolean diag1 = true;
+
+        for (int i = 0; i < size; i++) {
+
+            if (grid[i][i] != player) {
+
+                diag1 = false;
+
+                break;
+            }
+        }
+
+        // second diagonal
+
+        boolean diag2 = true;
+
+        for (int i = 0; i < size; i++) {
+
+            if (grid[i][size - 1 - i] != player) {
+
+                diag2 = false;
+
+                break;
+            }
+        }
+
+        return diag1 || diag2;
+    }
+
+    // -------------------
+    // CHECK LEGAL MOVES
+    // -------------------
+
+    public boolean hasMoves(int player) {
+
+        for (int r = 0; r < size; r++) {
+
+            for (int c = 0; c < size; c++) {
+
+                if (grid[r][c] == player) {
+
+                    for (int dr = -1; dr <= 1; dr++) {
+
+                        for (int dc = -1; dc <= 1; dc++) {
+
+                            if (dr == 0 && dc == 0) {
+                                continue;
+                            }
+
+                            int nr = r + dr;
+
+                            int nc = c + dc;
+
+                            if (insideBoard(nr, nc)
+                                    && grid[nr][nc] == 0) {
+
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // -------------------
+    // BOARD LIMIT CHECK
+    // -------------------
+
+    private boolean insideBoard(int row,
+                                int col) {
+
+        return row >= 0
+                && row < size
+                && col >= 0
+                && col < size;
+    }
+}
