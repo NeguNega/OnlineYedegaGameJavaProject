@@ -14,13 +14,14 @@ import network.ConnectionHandler;
 import network.Message;
 import network.MessageType;
 
+import java.util.Objects;
+
 public class LobbyView {
     private final Scene scene;
     private final ConnectionHandler connection;
     private final Stage stage;
     private final Label status;
     private final Button playButton;
-    private final Button playButtonC;
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
@@ -51,7 +52,7 @@ public class LobbyView {
         playersBox.setDisable(true);
 
         playButton = new Button("Play Online");
-        playButtonC = new Button("Play with Computer");
+        Button playButtonC = new Button("Play with Computer");
 
         status = new Label("Select mode and click PLAY");
 
@@ -85,6 +86,7 @@ public class LobbyView {
         BorderPane root = new BorderPane();
         root.setCenter(box);
         scene = new Scene(root, 420, 380);
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
 
         listenToServer();
     }

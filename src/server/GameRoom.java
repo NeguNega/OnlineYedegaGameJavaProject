@@ -10,10 +10,9 @@ public class GameRoom {
     private final List<ClientHandler> players;
     private final Board board;
     private final int maxPiecesPerPlayer;
-
+    private final int[] placedCount;
     private int currentTurn = 1;
     private boolean placementPhase = true;
-    private final int[] placedCount;
     private boolean finished = false;
 
     public GameRoom(List<ClientHandler> players, int boardSize) {
@@ -156,10 +155,6 @@ public class GameRoom {
         if (currentTurn > players.size()) {
             currentTurn = 1;
         }
-    }
-
-    private void finishGame(int winnerPlayerNumber, String reason) {
-        finishGame(winnerPlayerNumber, reason, null);
     }
 
     public synchronized void leaveGame(ClientHandler quitter) {

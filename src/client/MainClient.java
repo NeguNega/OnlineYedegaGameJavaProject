@@ -118,7 +118,9 @@ public class MainClient extends Application {
         Image icon = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png")));
         stage.getIcons().add(icon);
 
-        stage.setScene(new Scene(root, 420, 360));
+        Scene scene = new Scene(root, 420, 360);
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
+        stage.setScene(scene);
         stage.show();
     }
 }

@@ -1,9 +1,5 @@
-// MainServer.java
-package server;
 
-import network.ConnectionHandler;
-import network.Message;
-import network.MessageType;
+package server;
 
 import java.io.IOException;
 import java.net.ServerSocket;

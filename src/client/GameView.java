@@ -1,7 +1,10 @@
 package client;
 
+import java.util.function.Consumer;
+
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -10,8 +13,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-
-import java.util.function.Consumer;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 
 public class GameView {
     private final Scene scene;
@@ -98,6 +101,7 @@ public class GameView {
         BorderPane.setAlignment(bottom, Pos.CENTER);
 
         this.scene = new Scene(root, 560, 560);
+        this.scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
     }
 
     public Scene getScene() {
@@ -234,13 +238,34 @@ public class GameView {
                     }
                     cell.getChildren().clear();
                     if (value != 0) {
-                        Label piece = new Label(getSymbol(value));
-                        piece.setStyle("-fx-font-size:26;");
-                        cell.getChildren().add(piece);
+                        Node pieceNode = createPieceNode(value, cell);
+                        cell.getChildren().add(pieceNode);
                     }
                 }
             }
         });
+    }
+
+    private Node createPieceNode(int player, StackPane cell) {
+        double w = cell.getPrefWidth();
+        double h = cell.getPrefHeight();
+        double radius = Math.min(w, h) * 0.30;
+        Circle dot = new Circle(radius);
+        switch (player) {
+            case 1:
+                dot.setFill(Color.CRIMSON);
+                break;
+            case 2:
+                dot.setFill(Color.DODGERBLUE);
+                break;
+            case 3:
+                dot.setFill(Color.DARKSEAGREEN);
+                break;
+            default:
+                dot.setFill(Color.GRAY);
+        }
+        dot.setStroke(Color.BLACK);
+        return dot;
     }
 
     public void showPostGameActions() {
