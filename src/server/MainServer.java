@@ -1,4 +1,3 @@
-
 package server;
 
 import java.io.IOException;
@@ -16,15 +15,19 @@ public class MainServer {
 
         try (ServerSocket serverSocket =
                      new ServerSocket(0)) {
-            portGetter.Port.writePort(serverSocket.getLocalPort());
+
+            portGetter.Port.writePort(
+                    serverSocket.getLocalPort()
+            );
 
             System.out.println(
-                    "Server started on port :"+serverSocket.getLocalPort());
+                    "Server started on port :"
+                            + serverSocket.getLocalPort()
+            );
 
-            for(;;) {
+            while (true) {
 
-                Socket socket =
-                        serverSocket.accept();
+                Socket socket = serverSocket.accept();
 
                 System.out.println(
                         "Client connected: "
@@ -39,7 +42,6 @@ public class MainServer {
             }
 
         } catch (IOException e) {
-
             System.err.println(e.getMessage());
         }
     }
