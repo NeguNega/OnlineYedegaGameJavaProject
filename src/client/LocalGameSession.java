@@ -272,6 +272,11 @@ public class LocalGameSession {
             return;
         }
         finished = true;
+
+        // Push the final board state first so the winning piece
+        // is visible before the result and win line are shown.
+        gameView.updateBoard(currentBoardState());
+
         if (winner == 1) {
             gameView.setStatus("You win: " + reason);
         } else {
