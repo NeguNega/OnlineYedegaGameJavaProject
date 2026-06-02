@@ -22,12 +22,13 @@ public class LobbyView {
     private final Stage stage;
     private final Label status;
     private final Button playButton;
+    private final Runnable onLogout;
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
     private int lastBoardSize = 3;
     private int lastPlayers = 2;
-    private final Runnable onLogout;
+    private boolean running;
 
     public LobbyView(ConnectionHandler connection, Stage stage, Runnable onLogout) {
         this.onLogout = onLogout;
@@ -80,8 +81,13 @@ public class LobbyView {
         Button logoutButton = new Button("Logout");
         logoutButton.setStyle("-fx-font-size: 12;");
         logoutButton.setOnAction(e -> {
+
+            running = false;
+
             connection.sendMessage(new Message(MessageType.DISCONNECT, ""));
-            connection.close();
+
+            status.setText("Logged out");
+
             onLogout.run();
         });
 
@@ -89,8 +95,7 @@ public class LobbyView {
         hBox.setAlignment(Pos.CENTER);
         hBox.setSpacing(10);
 
-        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox,
-                status, logoutButton);
+        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox, status, logoutButton);
         box.setAlignment(Pos.CENTER);
 
         BorderPane root = new BorderPane();
@@ -107,7 +112,8 @@ public class LobbyView {
 
     private void listenToServer() {
         Thread thread = new Thread(() -> {
-            while (true) {
+
+            while (running) {
                 Message message = connection.takeMessage();
                 if (message == null) {
                     return;
@@ -179,14 +185,7 @@ public class LobbyView {
         lastPlayers = totalPlayers;
 
         Platform.runLater(() -> {
-            gameView = new GameView(
-                    playerNumber,
-                    boardSize,
-                    totalPlayers,
-                    move -> connection.sendMessage(new Message(MessageType.MOVE, move)),
-                    this::requestReplay,
-                    this::goBackToLobby,
-                    this::exitCurrentGame);
+            gameView = new GameView(playerNumber, boardSize, totalPlayers, move -> connection.sendMessage(new Message(MessageType.MOVE, move)), this::requestReplay, this::goBackToLobby, this::exitCurrentGame);
             if (pendingGameState != null) {
                 gameView.updateBoard(pendingGameState);
                 pendingGameState = null;
@@ -201,8 +200,7 @@ public class LobbyView {
 
     private void requestReplay() {
         connection.sendMessage(new Message(MessageType.JOIN_GAME, lastBoardSize + "," + lastPlayers));
-        status.setText(
-                "Searching rematch " + lastBoardSize + "x" + lastBoardSize + " (" + lastPlayers + " players)...");
+        status.setText("Searching rematch " + lastBoardSize + "x" + lastBoardSize + " (" + lastPlayers + " players)...");
         playButton.setDisable(true);
         stage.setScene(scene);
         gameView = null;
@@ -210,14 +208,7 @@ public class LobbyView {
 
     private void startLocalGame(int boardSize, int totalPlayers) {
         LocalGameSession localSession = new LocalGameSession(boardSize, totalPlayers);
-        gameView = new GameView(
-                1,
-                boardSize,
-                totalPlayers,
-                localSession::handleMove,
-                localSession::requestReplay,
-                this::goBackToLobby,
-                this::goBackToLobby);
+        gameView = new GameView(1, boardSize, totalPlayers, localSession::handleMove, localSession::requestReplay, this::goBackToLobby, this::goBackToLobby);
         localSession.setGameView(gameView);
         localSession.start();
         stage.setScene(gameView.getScene());

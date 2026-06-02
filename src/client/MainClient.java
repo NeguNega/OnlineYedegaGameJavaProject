@@ -32,9 +32,8 @@ public class MainClient extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        int port = Port.getPort();
-        Socket socket = new Socket("localhost", port);
-        connection = new ConnectionHandler(socket);
+
+        connectToServer();
 
         Label title = new Label("YEDEGA BOARD GAME");
         Label userName = new Label("Username : ");
@@ -71,9 +70,17 @@ public class MainClient extends Application {
                     }
                     if (response.getType() == MessageType.LOGIN) {
                         LobbyView lobbyView = new LobbyView(connection, stage, () -> {
+
+                            connection.close();
+
+                            connectToServer();
+
                             usernameField.clear();
+
                             passwordField.clear();
+
                             status.setText("");
+
                             stage.setScene(loginScene);
                         });
                         stage.setScene(lobbyView.getScene());
@@ -126,7 +133,24 @@ public class MainClient extends Application {
 
         Scene scene = new Scene(root, 420, 360);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
+        loginScene = scene;
         stage.setScene(scene);
         stage.show();
+    }
+
+    private void connectToServer() {
+
+        try {
+
+            int port = Port.getPort();
+
+            Socket socket = new Socket("localhost", port);
+
+            connection = new ConnectionHandler(socket);
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+        }
     }
 }
