@@ -3,14 +3,13 @@ package UIHandler;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
-public class UI extends VBox  implements Runnable {
-     public UI(Stage stage) {
 
-     }
+public class UI extends VBox implements Runnable {
 
-    /**
-     * Runs this operation.
-     */
+    public UI(Stage stage) {
+
+    }
+
     @Override
     public void run() {
 
