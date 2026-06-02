@@ -70,16 +70,7 @@ public class Board {
             return false;
         }
 
-        int dr = Math.abs(fromRow - toRow);
-        int dc = Math.abs(fromCol - toCol);
-
-        boolean adjacent =
-                (dr <= 1 && dc <= 1);
-
-        boolean sameCell =
-                (dr == 0 && dc == 0);
-
-        if (!adjacent || sameCell) {
+        if (!isLegalStep(fromRow, fromCol, toRow, toCol)) {
             return false;
         }
 
@@ -194,7 +185,8 @@ public class Board {
                             int nc = c + dc;
 
                             if (insideBoard(nr, nc)
-                                    && grid[nr][nc] == 0) {
+                                    && grid[nr][nc] == 0
+                                    && isLegalStep(r, c, nr, nc)) {
 
                                 return true;
                             }
@@ -218,5 +210,29 @@ public class Board {
                 && row < size
                 && col >= 0
                 && col < size;
+    }
+
+    private boolean isLegalStep(int fromRow, int fromCol, int toRow, int toCol) {
+        int dr = Math.abs(fromRow - toRow);
+        int dc = Math.abs(fromCol - toCol);
+
+        if (dr == 0 && dc == 0) {
+            return false;
+        }
+
+        // Orthogonal adjacent movement is always allowed.
+        if ((dr == 1 && dc == 0) || (dr == 0 && dc == 1)) {
+            return true;
+        }
+
+        // Diagonal movement is only allowed on the two main board diagonals.
+        if (dr == 1 && dc == 1) {
+            boolean onMainDiagonal = fromRow == fromCol && toRow == toCol;
+            boolean onAntiDiagonal = fromRow + fromCol == size - 1
+                    && toRow + toCol == size - 1;
+            return onMainDiagonal || onAntiDiagonal;
+        }
+
+        return false;
     }
 }

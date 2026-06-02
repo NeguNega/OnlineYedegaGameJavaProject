@@ -217,10 +217,25 @@ public class GameView {
     private boolean isAdjacent(int fromRow, int fromCol, int toRow, int toCol) {
         int dr = Math.abs(fromRow - toRow);
         int dc = Math.abs(fromCol - toCol);
+
         if (dr == 0 && dc == 0) {
             return false;
         }
-        return dr <= 1 && dc <= 1;
+
+        // Orthogonal adjacent movement is always allowed.
+        if ((dr == 1 && dc == 0) || (dr == 0 && dc == 1)) {
+            return true;
+        }
+
+        // Diagonal movement only on the two main board diagonals.
+        if (dr == 1 && dc == 1) {
+            boolean onMainDiagonal = fromRow == fromCol && toRow == toCol;
+            boolean onAntiDiagonal = fromRow + fromCol == size - 1
+                    && toRow + toCol == size - 1;
+            return onMainDiagonal || onAntiDiagonal;
+        }
+
+        return false;
     }
 
     private void highlightCell(int row, int col) {
