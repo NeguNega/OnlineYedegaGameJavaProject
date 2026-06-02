@@ -39,8 +39,10 @@ public class ClientHandler implements Runnable {
                     case REGISTER -> register(message);
                     case JOIN_GAME -> joinGame(message);
                     case MOVE -> onMove(message);
+                    case LEAVE_GAME -> onLeaveGame();
                     case GET_PLAYERS -> sendPlayers();
                     case DISCONNECT -> {
+                        onLeaveGame();
                         connection.close();
                         return;
                     }
@@ -61,6 +63,12 @@ public class ClientHandler implements Runnable {
             return;
         }
         gameRoom.handleMove(this, String.valueOf(message.getData()));
+    }
+
+    private void onLeaveGame() {
+        if (gameRoom != null) {
+            gameRoom.leaveGame(this);
+        }
     }
 
     private void joinGame(Message message) {

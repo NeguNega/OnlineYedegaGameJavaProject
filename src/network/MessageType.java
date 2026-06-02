@@ -14,6 +14,7 @@ public enum MessageType implements Serializable {
     WIN,
     ERROR,
     DISCONNECT,
+    LEAVE_GAME,
     GET_PLAYERS,
     JOIN_GAME,
     PHASE_CHANGE

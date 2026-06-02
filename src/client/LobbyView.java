@@ -101,11 +101,22 @@ public class LobbyView {
                         }
                     }
                     case WIN -> Platform.runLater(() -> {
+                        String winData = String.valueOf(message.getData());
+                        String text = winData;
+                        String line = "";
+                        int separator = winData.indexOf('#');
+                        if (separator >= 0) {
+                            text = winData.substring(0, separator);
+                            if (separator + 1 < winData.length()) {
+                                line = winData.substring(separator + 1);
+                            }
+                        }
                         if (gameView != null) {
-                            gameView.setStatus(String.valueOf(message.getData()));
+                            gameView.setStatus(text);
+                            gameView.showWinLine(line);
                             gameView.showPostGameActions();
                         } else {
-                            status.setText(String.valueOf(message.getData()));
+                            status.setText(text);
                         }
                     });
                     case ERROR -> Platform.runLater(() -> {
@@ -144,7 +155,8 @@ public class LobbyView {
                     boardSize,
                     totalPlayers,
                     this::requestReplay,
-                    this::goBackToLobby
+                    this::goBackToLobby,
+                    this::exitCurrentGame
             );
             if (pendingGameState != null) {
                 gameView.updateBoard(pendingGameState);
@@ -171,5 +183,10 @@ public class LobbyView {
         playButton.setDisable(false);
         stage.setScene(scene);
         gameView = null;
+    }
+
+    private void exitCurrentGame() {
+        connection.sendMessage(new Message(MessageType.LEAVE_GAME, ""));
+        goBackToLobby();
     }
 }

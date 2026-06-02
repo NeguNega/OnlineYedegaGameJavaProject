@@ -23,6 +23,7 @@ public class GameView {
     private final int myPlayerNumber;
     private final Runnable onReplay;
     private final Runnable onBackToLobby;
+    private final Runnable onExitGame;
 
     private final int[][] board;
     private boolean myTurn = false;
@@ -35,19 +36,26 @@ public class GameView {
     private final Label phaseLabel;
     private final Label statusLabel;
     private final HBox postGameActions;
+    private final HBox playActions;
+    private final Button pauseButton;
+    private final Button resumeButton;
+    private final Button exitButton;
+    private boolean paused = false;
 
     public GameView(ConnectionHandler connection,
                     int playerNumber,
                     int boardSize,
                     int totalPlayers,
                     Runnable onReplay,
-                    Runnable onBackToLobby) {
+                    Runnable onBackToLobby,
+                    Runnable onExitGame) {
         this.connection = connection;
         this.myPlayerNumber = playerNumber;
         this.size = boardSize;
         this.totalPlayers = totalPlayers;
         this.onReplay = onReplay;
         this.onBackToLobby = onBackToLobby;
+        this.onExitGame = onExitGame;
         this.board = new int[size][size];
 
         this.boardUI = new GridPane();
@@ -64,6 +72,16 @@ public class GameView {
         this.postGameActions.setAlignment(Pos.CENTER);
         this.postGameActions.setVisible(false);
         this.postGameActions.setManaged(false);
+        this.pauseButton = new Button("Pause");
+        this.resumeButton = new Button("Resume");
+        this.exitButton = new Button("Exit Game");
+        pauseButton.setOnAction(e -> togglePause(true));
+        resumeButton.setOnAction(e -> togglePause(false));
+        exitButton.setOnAction(e -> this.onExitGame.run());
+        this.playActions = new HBox(12, pauseButton, resumeButton, exitButton);
+        this.playActions.setAlignment(Pos.CENTER);
+        this.resumeButton.setVisible(false);
+        this.resumeButton.setManaged(false);
 
         drawBoard();
 
@@ -75,7 +93,7 @@ public class GameView {
         BorderPane.setAlignment(phaseLabel, Pos.CENTER);
         root.setTop(top);
         root.setCenter(boardUI);
-        VBox bottom = new VBox(8, statusLabel, postGameActions);
+        VBox bottom = new VBox(8, statusLabel, playActions, postGameActions);
         bottom.setAlignment(Pos.CENTER);
         root.setBottom(bottom);
         BorderPane.setAlignment(bottom, Pos.CENTER);
@@ -130,6 +148,10 @@ public class GameView {
     private void handleClick(int row, int col) {
         if (gameFinished) {
             statusLabel.setText("Game finished. Choose Replay or Back to Lobby.");
+            return;
+        }
+        if (paused) {
+            statusLabel.setText("Game is paused. Resume or Exit.");
             return;
         }
 
@@ -229,6 +251,9 @@ public class GameView {
         Runnable update = () -> {
             gameFinished = true;
             myTurn = false;
+            paused = false;
+            playActions.setVisible(false);
+            playActions.setManaged(false);
             postGameActions.setVisible(true);
             postGameActions.setManaged(true);
         };
@@ -292,5 +317,49 @@ public class GameView {
         for (var node : boardUI.getChildren()) {
             ((StackPane) node).setStyle("-fx-border-color:black;-fx-background-color:lightgray;");
         }
+    }
+
+    public void showWinLine(String lineData) {
+        if (lineData == null || lineData.isBlank()) {
+            return;
+        }
+        Runnable update = () -> {
+            String[] points = lineData.split(";");
+            for (String point : points) {
+                String[] rc = point.split(",");
+                if (rc.length != 2) {
+                    continue;
+                }
+                int row;
+                int col;
+                try {
+                    row = Integer.parseInt(rc[0].trim());
+                    col = Integer.parseInt(rc[1].trim());
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                StackPane cell = getCell(row, col);
+                if (cell != null) {
+                    cell.setStyle("-fx-border-color:gold;-fx-border-width:4;-fx-background-color:khaki;");
+                }
+            }
+        };
+        if (Platform.isFxApplicationThread()) {
+            update.run();
+        } else {
+            Platform.runLater(update);
+        }
+    }
+
+    private void togglePause(boolean value) {
+        if (gameFinished) {
+            return;
+        }
+        paused = value;
+        pauseButton.setVisible(!paused);
+        pauseButton.setManaged(!paused);
+        resumeButton.setVisible(paused);
+        resumeButton.setManaged(paused);
+        statusLabel.setText(paused ? "Paused" : "Resumed");
     }
 }

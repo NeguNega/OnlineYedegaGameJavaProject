@@ -14,6 +14,7 @@ public class GameRoom {
     private int currentTurn = 1;
     private boolean placementPhase = true;
     private final int[] placedCount;
+    private boolean finished = false;
 
     public GameRoom(List<ClientHandler> players, int boardSize) {
         this.players = new ArrayList<>(players);
@@ -36,6 +37,9 @@ public class GameRoom {
     }
 
     public synchronized void handleMove(ClientHandler player, String data) {
+        if (finished) {
+            return;
+        }
         int playerNum = players.indexOf(player) + 1;
         if (playerNum <= 0) {
             return;
@@ -76,7 +80,7 @@ public class GameRoom {
 
         placedCount[playerNum]++;
         if (board.checkWin(playerNum)) {
-            finishGame(playerNum, "Straight line win");
+            finishGame(playerNum, "Straight line win", board.getWinningLine(playerNum));
             return;
         }
 
@@ -124,7 +128,7 @@ public class GameRoom {
         }
 
         if (board.checkWin(playerNum)) {
-            finishGame(playerNum, "Straight line win");
+            finishGame(playerNum, "Straight line win", board.getWinningLine(playerNum));
             return;
         }
 
@@ -133,7 +137,7 @@ public class GameRoom {
                 continue;
             }
             if (!board.hasMoves(i)) {
-                finishGame(playerNum, "Blocking win");
+                finishGame(playerNum, "Blocking win", null);
                 return;
             }
         }
@@ -155,13 +159,40 @@ public class GameRoom {
     }
 
     private void finishGame(int winnerPlayerNumber, String reason) {
+        finishGame(winnerPlayerNumber, reason, null);
+    }
+
+    public synchronized void leaveGame(ClientHandler quitter) {
+        if (finished) {
+            return;
+        }
+        int quitterNum = players.indexOf(quitter) + 1;
+        if (quitterNum <= 0) {
+            return;
+        }
+        finished = true;
+        for (int i = 0; i < players.size(); i++) {
+            ClientHandler player = players.get(i);
+            int number = i + 1;
+            if (number == quitterNum) {
+                player.send(new Message(MessageType.WIN, "You left the match#"));
+            } else {
+                player.send(new Message(MessageType.WIN, "Player " + quitterNum + " left. You win.#"));
+            }
+            player.setGameRoom(null);
+        }
+    }
+
+    private void finishGame(int winnerPlayerNumber, String reason, int[][] winningLine) {
+        finished = true;
+        String lineData = serializeLine(winningLine);
         for (int i = 0; i < players.size(); i++) {
             int number = i + 1;
             ClientHandler player = players.get(i);
             if (number == winnerPlayerNumber) {
-                player.send(new Message(MessageType.WIN, "You win: " + reason));
+                player.send(new Message(MessageType.WIN, "You win: " + reason + "#" + lineData));
             } else {
-                player.send(new Message(MessageType.WIN, "You lose: player " + winnerPlayerNumber + " won"));
+                player.send(new Message(MessageType.WIN, "You lose: player " + winnerPlayerNumber + " won#" + lineData));
             }
             player.setGameRoom(null);
         }
@@ -180,6 +211,20 @@ public class GameRoom {
                 sb.append(cell).append(" ");
             }
             sb.append(";");
+        }
+        return sb.toString();
+    }
+
+    private String serializeLine(int[][] line) {
+        if (line == null || line.length == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < line.length; i++) {
+            if (i > 0) {
+                sb.append(";");
+            }
+            sb.append(line[i][0]).append(",").append(line[i][1]);
         }
         return sb.toString();
     }

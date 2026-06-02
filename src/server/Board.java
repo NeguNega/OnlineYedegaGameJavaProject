@@ -86,6 +86,10 @@ public class Board {
     // -------------------
 
     public boolean checkWin(int player) {
+        return getWinningLine(player) != null;
+    }
+
+    public int[][] getWinningLine(int player) {
 
         // rows
 
@@ -104,7 +108,12 @@ public class Board {
             }
 
             if (win) {
-                return true;
+                int[][] line = new int[size][2];
+                for (int c = 0; c < size; c++) {
+                    line[c][0] = r;
+                    line[c][1] = c;
+                }
+                return line;
             }
         }
 
@@ -125,7 +134,12 @@ public class Board {
             }
 
             if (win) {
-                return true;
+                int[][] line = new int[size][2];
+                for (int r = 0; r < size; r++) {
+                    line[r][0] = r;
+                    line[r][1] = c;
+                }
+                return line;
             }
         }
 
@@ -157,7 +171,25 @@ public class Board {
             }
         }
 
-        return diag1 || diag2;
+        if (diag1) {
+            int[][] line = new int[size][2];
+            for (int i = 0; i < size; i++) {
+                line[i][0] = i;
+                line[i][1] = i;
+            }
+            return line;
+        }
+
+        if (diag2) {
+            int[][] line = new int[size][2];
+            for (int i = 0; i < size; i++) {
+                line[i][0] = i;
+                line[i][1] = size - 1 - i;
+            }
+            return line;
+        }
+
+        return null;
     }
 
     // -------------------
