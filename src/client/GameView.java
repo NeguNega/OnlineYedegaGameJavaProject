@@ -285,11 +285,25 @@ public class GameView {
         }
     }
 
-    private String getSymbol(int player) {
-        if (player == 1) return "X";
-        if (player == 2) return "O";
-        if (player == 3 && totalPlayers >= 3) return "△";
-        return "";
+    public void resetForNewGame() {
+        Runnable update = () -> {
+            gameFinished = false;
+            paused = false;
+            selectedRow = -1;
+            selectedCol = -1;
+            playActions.setVisible(true);
+            playActions.setManaged(true);
+            postGameActions.setVisible(false);
+            postGameActions.setManaged(false);
+            resumeButton.setVisible(false);
+            resumeButton.setManaged(false);
+            clearHighlights();
+        };
+        if (Platform.isFxApplicationThread()) {
+            update.run();
+        } else {
+            Platform.runLater(update);
+        }
     }
 
     private StackPane getCell(int row, int col) {
