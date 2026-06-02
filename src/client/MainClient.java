@@ -1,5 +1,8 @@
 package client;
 
+import java.net.Socket;
+import java.util.Objects;
+
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -8,15 +11,16 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import network.ConnectionHandler;
 import network.Message;
 import network.MessageType;
 import portGetter.Port;
-
-import java.net.Socket;
 
 public class MainClient extends Application {
     private ConnectionHandler connection;
@@ -32,6 +36,8 @@ public class MainClient extends Application {
         connection = new ConnectionHandler(socket);
 
         Label title = new Label("YEDEGA BOARD GAME");
+        Label userName =new Label("Username : ");
+        Label pwrd = new Label("Password : ");
         TextField usernameField = new TextField();
         usernameField.setPromptText("Username");
         PasswordField passwordField = new PasswordField();
@@ -39,6 +45,8 @@ public class MainClient extends Application {
         Button loginButton = new Button("LOGIN");
         Button registerButton = new Button("REGISTER");
         Label status = new Label();
+        status.setTextFill(Color.RED);
+
 
         loginButton.setOnAction(e -> {
             String username = usernameField.getText().trim();
@@ -92,13 +100,28 @@ public class MainClient extends Application {
             }).start();
         });
 
-        VBox box = new VBox(12, title, usernameField, passwordField, loginButton, registerButton, status);
+        HBox hBox = new HBox(userName, usernameField);
+        hBox.setAlignment(Pos.CENTER);
+        hBox.setSpacing(10);
+
+        HBox hBox2 = new HBox(pwrd, passwordField);
+        hBox2.setAlignment(Pos.CENTER);
+        hBox2.setSpacing(10);
+
+        VBox box = new VBox(12, title, hBox, hBox2, loginButton, registerButton, status);
         box.setAlignment(Pos.CENTER);
 
         BorderPane root = new BorderPane();
         root.setCenter(box);
 
-        stage.setTitle("Yedega");
+        stage.setTitle("Yedega Online Board Game");
+
+
+//        Image icon = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png")));
+//        stage.getIcons().add(icon);
+
+
+
         stage.setScene(new Scene(root, 420, 360));
         stage.show();
     }

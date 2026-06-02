@@ -7,6 +7,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import network.ConnectionHandler;
@@ -19,6 +20,7 @@ public class LobbyView {
     private final Stage stage;
     private final Label status;
     private final Button playButton;
+    private final Button playButtonC;
     private GameView gameView;
     private String pendingGameState;
     private boolean pendingPhaseMove;
@@ -48,7 +50,9 @@ public class LobbyView {
         });
         playersBox.setDisable(true);
 
-        playButton = new Button("PLAY");
+        playButton = new Button("Play Online");
+        playButtonC = new Button("Play with Computer");
+
         status = new Label("Select mode and click PLAY");
 
         playButton.setOnAction(e -> {
@@ -61,7 +65,18 @@ public class LobbyView {
             playButton.setDisable(true);
         });
 
-        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, playButton, status);
+        //UNIMPLEMENTED button here
+        playButtonC.setOnAction(e -> {
+            int board = boardBox.getValue();
+            int players = playersBox.getValue();
+
+        });
+
+        HBox hBox = new HBox(playButton, playButtonC);
+        hBox.setAlignment(Pos.CENTER);
+        hBox.setSpacing(10);
+
+        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox, status);
         box.setAlignment(Pos.CENTER);
 
         BorderPane root = new BorderPane();
