@@ -1,5 +1,7 @@
 package client;
 
+import java.util.Objects;
+
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -14,8 +16,6 @@ import network.ConnectionHandler;
 import network.Message;
 import network.MessageType;
 
-import java.util.Objects;
-
 public class LobbyView {
     private final Scene scene;
     private final ConnectionHandler connection;
@@ -27,8 +27,10 @@ public class LobbyView {
     private boolean pendingPhaseMove;
     private int lastBoardSize = 3;
     private int lastPlayers = 2;
+    private final Runnable onLogout;
 
-    public LobbyView(ConnectionHandler connection, Stage stage) {
+    public LobbyView(ConnectionHandler connection, Stage stage, Runnable onLogout) {
+        this.onLogout = onLogout;
         this.connection = connection;
         this.stage = stage;
 
@@ -75,12 +77,20 @@ public class LobbyView {
             startLocalGame(board, players);
         });
 
+        Button logoutButton = new Button("Logout");
+        logoutButton.setStyle("-fx-font-size: 12;");
+        logoutButton.setOnAction(e -> {
+            connection.sendMessage(new Message(MessageType.DISCONNECT, ""));
+            connection.close();
+            onLogout.run();
+        });
+
         HBox hBox = new HBox(playButton, playButtonC);
         hBox.setAlignment(Pos.CENTER);
         hBox.setSpacing(10);
 
         VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox,
-                status);
+                status, logoutButton);
         box.setAlignment(Pos.CENTER);
 
         BorderPane root = new BorderPane();

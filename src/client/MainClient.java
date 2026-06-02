@@ -24,6 +24,7 @@ import portGetter.Port;
 
 public class MainClient extends Application {
     private ConnectionHandler connection;
+    private Scene loginScene;
 
     public static void main(String[] args) {
         launch();
@@ -69,7 +70,12 @@ public class MainClient extends Application {
                         return;
                     }
                     if (response.getType() == MessageType.LOGIN) {
-                        LobbyView lobbyView = new LobbyView(connection, stage);
+                        LobbyView lobbyView = new LobbyView(connection, stage, () -> {
+                            usernameField.clear();
+                            passwordField.clear();
+                            status.setText("");
+                            stage.setScene(loginScene);
+                        });
                         stage.setScene(lobbyView.getScene());
                     } else {
                         status.setText(String.valueOf(response.getData()));
