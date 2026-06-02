@@ -45,6 +45,7 @@ public class MainClient extends Application {
         Button loginButton = new Button("LOGIN");
         Button registerButton = new Button("REGISTER");
         Label status = new Label();
+        status.setId("status");
         status.setTextFill(Color.RED);
 
         loginButton.setOnAction(e -> {

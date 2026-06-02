@@ -60,9 +60,7 @@
     -fx-vgap: 8;
 }
 
-.label.status {
-    -fx-text-fill: #d7d7ff;
-}
+
 
 .hbox, .vbox {
     -fx-spacing: 10;
@@ -71,3 +69,7 @@
 .border-pane {
     -fx-background-color: transparent;
 }
+
+#status{
+-fx-text-fill: RED;
+     }

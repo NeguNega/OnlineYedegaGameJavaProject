@@ -27,7 +27,7 @@ public class LobbyView {
     private boolean pendingPhaseMove;
     private int lastBoardSize = 3;
     private int lastPlayers = 2;
-    private boolean running;
+    private boolean running=true;
 
     public LobbyView(ConnectionHandler connection, Stage stage, Runnable onLogout) {
         this.connection = connection;
