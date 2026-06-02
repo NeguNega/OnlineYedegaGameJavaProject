@@ -65,18 +65,21 @@ public class LobbyView {
             playButton.setDisable(true);
         });
 
-        //UNIMPLEMENTED button here
+        // UNIMPLEMENTED button here
         playButtonC.setOnAction(e -> {
             int board = boardBox.getValue();
             int players = playersBox.getValue();
-
+            lastBoardSize = board;
+            lastPlayers = players;
+            startLocalGame(board, players);
         });
 
         HBox hBox = new HBox(playButton, playButtonC);
         hBox.setAlignment(Pos.CENTER);
         hBox.setSpacing(10);
 
-        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox, status);
+        VBox box = new VBox(12, title, new Label("Board size"), boardBox, new Label("Players"), playersBox, hBox,
+                status);
         box.setAlignment(Pos.CENTER);
 
         BorderPane root = new BorderPane();
@@ -165,14 +168,13 @@ public class LobbyView {
 
         Platform.runLater(() -> {
             gameView = new GameView(
-                    connection,
                     playerNumber,
                     boardSize,
                     totalPlayers,
+                    move -> connection.sendMessage(new Message(MessageType.MOVE, move)),
                     this::requestReplay,
                     this::goBackToLobby,
-                    this::exitCurrentGame
-            );
+                    this::exitCurrentGame);
             if (pendingGameState != null) {
                 gameView.updateBoard(pendingGameState);
                 pendingGameState = null;
@@ -187,10 +189,26 @@ public class LobbyView {
 
     private void requestReplay() {
         connection.sendMessage(new Message(MessageType.JOIN_GAME, lastBoardSize + "," + lastPlayers));
-        status.setText("Searching rematch " + lastBoardSize + "x" + lastBoardSize + " (" + lastPlayers + " players)...");
+        status.setText(
+                "Searching rematch " + lastBoardSize + "x" + lastBoardSize + " (" + lastPlayers + " players)...");
         playButton.setDisable(true);
         stage.setScene(scene);
         gameView = null;
+    }
+
+    private void startLocalGame(int boardSize, int totalPlayers) {
+        LocalGameSession localSession = new LocalGameSession(boardSize, totalPlayers);
+        gameView = new GameView(
+                1,
+                boardSize,
+                totalPlayers,
+                localSession::handleMove,
+                localSession::requestReplay,
+                this::goBackToLobby,
+                this::goBackToLobby);
+        localSession.setGameView(gameView);
+        localSession.start();
+        stage.setScene(gameView.getScene());
     }
 
     private void goBackToLobby() {

@@ -36,7 +36,7 @@ public class MainClient extends Application {
         connection = new ConnectionHandler(socket);
 
         Label title = new Label("YEDEGA BOARD GAME");
-        Label userName =new Label("Username : ");
+        Label userName = new Label("Username : ");
         Label pwrd = new Label("Password : ");
         TextField usernameField = new TextField();
         usernameField.setPromptText("Username");
@@ -46,7 +46,6 @@ public class MainClient extends Application {
         Button registerButton = new Button("REGISTER");
         Label status = new Label();
         status.setTextFill(Color.RED);
-
 
         loginButton.setOnAction(e -> {
             String username = usernameField.getText().trim();
@@ -116,11 +115,8 @@ public class MainClient extends Application {
 
         stage.setTitle("Yedega Online Board Game");
 
-
-//        Image icon = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png")));
-//        stage.getIcons().add(icon);
-
-
+        Image icon = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png")));
+        stage.getIcons().add(icon);
 
         stage.setScene(new Scene(root, 420, 360));
         stage.show();

@@ -10,17 +10,16 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import network.ConnectionHandler;
-import network.Message;
-import network.MessageType;
+
+import java.util.function.Consumer;
 
 public class GameView {
     private final Scene scene;
     private final GridPane boardUI;
-    private final ConnectionHandler connection;
     private final int size;
     private final int totalPlayers;
     private final int myPlayerNumber;
+    private final Consumer<String> moveSender;
     private final Runnable onReplay;
     private final Runnable onBackToLobby;
     private final Runnable onExitGame;
@@ -42,17 +41,17 @@ public class GameView {
     private final Button exitButton;
     private boolean paused = false;
 
-    public GameView(ConnectionHandler connection,
-                    int playerNumber,
+    public GameView(int playerNumber,
                     int boardSize,
                     int totalPlayers,
+                    Consumer<String> moveSender,
                     Runnable onReplay,
                     Runnable onBackToLobby,
                     Runnable onExitGame) {
-        this.connection = connection;
         this.myPlayerNumber = playerNumber;
         this.size = boardSize;
         this.totalPlayers = totalPlayers;
+        this.moveSender = moveSender;
         this.onReplay = onReplay;
         this.onBackToLobby = onBackToLobby;
         this.onExitGame = onExitGame;
@@ -161,7 +160,7 @@ public class GameView {
         }
 
         if (placementPhase) {
-            connection.sendMessage(new Message(MessageType.MOVE, row + "," + col));
+            moveSender.accept(row + "," + col);
             return;
         }
 
@@ -196,10 +195,7 @@ public class GameView {
             return;
         }
 
-        connection.sendMessage(new Message(
-                MessageType.MOVE,
-                selectedRow + "," + selectedCol + "," + row + "," + col
-        ));
+        moveSender.accept(selectedRow + "," + selectedCol + "," + row + "," + col);
         statusLabel.setText("Move sent");
         clearHighlights();
         selectedRow = -1;
