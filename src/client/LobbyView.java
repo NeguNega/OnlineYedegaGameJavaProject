@@ -14,19 +14,11 @@ import network.ConnectionHandler;
 import network.Message;
 import network.MessageType;
 
-/**
- * The main lobby screen shown after login.
- *
- * Lets the player:
- *   - Choose board size (3x3 or 5x5) and player count (2 or 3).
- *   - Join online matchmaking or play locally against the computer.
- *   - Invite a specific online player directly.
- *   - See which players are online and whether they are available or in a game.
- *   - Logout.
- *
- * Owns the single message-listener thread for the entire session after login.
- * Delegates game rendering to {@link GameView} and local AI to {@link LocalGameSession}.
- */
+/* The main lobby screen shown after a successful login.
+Lets the player pick board size and player count, start online matchmaking or a local game,
+send and receive invites, and see which players are online.
+Owns the single background message-listener thread for the entire session and delegates
+game rendering to GameView and local AI logic to LocalGameSession. */
 public class LobbyView {
 
     private final Scene scene;
@@ -61,10 +53,11 @@ public class LobbyView {
         boardBox.setValue(3);
 
         ComboBox<Integer> playersBox = new ComboBox<>();
+
         playersBox.getItems().addAll(2, 3);
         playersBox.setValue(2);
 
-        // 3x3 only supports 2 players — lock the players box when 3 is selected
+        // 3x3 board only supports 2 players — disable the player count selector when 3x3 is chosen
         boardBox.setOnAction(e -> {
             if (boardBox.getValue() == 3) {
                 playersBox.setValue(2);
@@ -73,7 +66,7 @@ public class LobbyView {
                 playersBox.setDisable(false);
             }
         });
-        playersBox.setDisable(true);
+        playersBox.setDisable(true); // disabled by default since initial board is 3x3
 
         playButton = new Button("Play Online");
         Button playComputerButton = new Button("Play with Computer");
@@ -82,7 +75,7 @@ public class LobbyView {
 
         status = new Label("Select mode and click PLAY");
 
-        // Custom cell renderer: gray out busy players and prevent their selection
+        // Custom cell renderer: gray out busy players so they cannot be invited
         onlinePlayers.setCellFactory(lv -> new ListCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -101,7 +94,7 @@ public class LobbyView {
             }
         });
 
-        // Enable invite button only when an available (non-busy) player is selected
+        // Enable the Invite button only when a non-busy player is selected in the list
         onlinePlayers.getSelectionModel().selectedItemProperty().addListener(
                 (obs, oldVal, newVal) -> {
                     boolean available = newVal != null && !newVal.endsWith(":busy");
@@ -111,6 +104,7 @@ public class LobbyView {
 
         // ---- Button actions ----
 
+        // Send a JOIN_GAME request with the chosen board size and player count
         playButton.setOnAction(e -> {
             int board   = boardBox.getValue();
             int players = playersBox.getValue();
@@ -125,15 +119,15 @@ public class LobbyView {
                 startLocalGame(boardBox.getValue(), playersBox.getValue())
         );
 
+        // Strip the ":available"/":busy" suffix before sending the invite
         inviteButton.setOnAction(e -> {
             String selected = onlinePlayers.getSelectionModel().getSelectedItem();
             if (selected == null) { status.setText("Select a player first"); return; }
-            // Strip ":available" / ":busy" before sending
             String targetName = selected.contains(":") ? selected.split(":")[0] : selected;
             connection.sendMessage(new Message(MessageType.GAME_REQUEST, targetName));
-            // Status is updated by the JOIN_GAME confirmation from the server
         });
 
+        // Notify the server, then trigger the logout callback to reset the client UI
         Button logoutButton = new Button("Logout");
         logoutButton.setOnAction(e -> {
             running = false;
@@ -163,10 +157,10 @@ public class LobbyView {
         scene.getStylesheets().add(
                 Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
 
+        // Start the background message listener before requesting the player list
         listenToServer();
 
-        // Request the current player list immediately so the side panel
-        // populates on open without waiting for another player to log in.
+        // Immediately request the player list so the side panel is populated on open
         connection.sendMessage(new Message(MessageType.GET_PLAYERS, ""));
     }
 
@@ -174,10 +168,8 @@ public class LobbyView {
 
     // ---- Server listener ----
 
-    /**
-     * Single background thread that processes all server messages for the
-     * duration of the session (lobby + game).
-     */
+    /* Single background daemon thread that processes all server messages for the entire session.
+    Runs from login through the end of the last game, routing each MessageType to the correct handler. */
     private void listenToServer() {
         Thread thread = new Thread(() -> {
             while (running) {
@@ -186,12 +178,12 @@ public class LobbyView {
 
                 switch (message.getType()) {
 
-                    // Matchmaking status update (also used for invite confirmations)
+                    // Matchmaking status update (also covers invite confirmations)
                     case JOIN_GAME -> Platform.runLater(() ->
                             status.setText(String.valueOf(message.getData()))
                     );
 
-                    // Refreshed online player list — "name:available" or "name:busy" entries
+                    // Refreshed player list: each entry is "name:available" or "name:busy"
                     case GET_PLAYERS -> Platform.runLater(() -> {
                         String data = String.valueOf(message.getData());
                         if (data.isBlank()) {
@@ -201,20 +193,19 @@ public class LobbyView {
                         }
                     });
 
-                    // Game room is ready — build the GameView and switch scenes
+                    // Server confirmed the game room is ready — build the GameView and switch scenes
                     case START_GAME -> onStartGame(message);
 
-                    // Board update from the server
+                    // Board update: deliver to GameView or buffer if GameView is not yet built
                     case GAME_STATE -> {
                         if (gameView != null) {
                             gameView.updateBoard(String.valueOf(message.getData()));
                         } else {
-                            // GameView not yet constructed — buffer for delivery after construction
                             pendingGameState = String.valueOf(message.getData());
                         }
                     }
 
-                    // Placement phase ended — switch to movement phase
+                    // Placement phase ended — switch GameView to movement phase
                     case PHASE_CHANGE -> {
                         if (gameView != null) {
                             gameView.setPlacementPhase(false);
@@ -223,13 +214,13 @@ public class LobbyView {
                         }
                     }
 
-                    // Another player inviting us to a game
+                    // Another player is inviting this client to a game
                     case GAME_REQUEST -> {
                         String fromUser = String.valueOf(message.getData());
                         Platform.runLater(() -> showInviteDialog(fromUser));
                     }
 
-                    // Game over — show result and highlight winning line
+                    // Game over — parse result text and winning line, then update the view
                     case WIN -> Platform.runLater(() -> {
                         String winData = String.valueOf(message.getData());
                         // Format: "result text#r0,c0;r1,c1;..."
@@ -265,7 +256,8 @@ public class LobbyView {
 
     // ---- Game start ----
 
-    /** Parses START_GAME data, builds GameView, and delivers any buffered messages. */
+    /* Parses the START_GAME payload, constructs GameView on the FX thread,
+    delivers any board/phase messages that arrived before GameView was ready, then switches the scene. */
     private void onStartGame(Message message) {
         String[] parts = String.valueOf(message.getData()).split("\\|");
         if (parts.length != 3) return;
@@ -286,7 +278,7 @@ public class LobbyView {
                     this::exitCurrentGame
             );
 
-            // Deliver any messages that arrived before GameView was ready
+            // Flush any board state or phase change that arrived before GameView was constructed
             if (pendingGameState != null) {
                 gameView.updateBoard(pendingGameState);
                 pendingGameState = null;
@@ -302,7 +294,7 @@ public class LobbyView {
 
     // ---- Navigation ----
 
-    /** Rejoins the matchmaking queue with the same settings as the last game. */
+    // Re-queues the player with the same board/player settings as the last game
     private void requestReplay() {
         connection.sendMessage(new Message(MessageType.JOIN_GAME, lastBoardSize + "," + lastPlayers));
         status.setText("Searching rematch...");
@@ -318,7 +310,7 @@ public class LobbyView {
         gameView = null;
     }
 
-    /** Sends LEAVE_GAME to the server before returning to the lobby. */
+    // Notifies the server that this player is leaving before returning to the lobby
     private void exitCurrentGame() {
         connection.sendMessage(new Message(MessageType.LEAVE_GAME, ""));
         goBackToLobby();
@@ -342,19 +334,17 @@ public class LobbyView {
 
     // ---- Invite dialog ----
 
-    /**
-     * Shows a confirmation dialog for an incoming invite.
-     * Guarded by {@code showingInviteDialog} to prevent concurrent dialogs —
-     * the server queues invites and sends the next one only after accept/reject.
-     */
+    /* Shows a confirmation dialog when another player sends an invite.
+    Guarded by showingInviteDialog to prevent multiple dialogs from stacking on the FX thread. */
     private void showInviteDialog(String fromUser) {
-        if (showingInviteDialog) return; // already showing one
+        if (showingInviteDialog) return; // drop duplicate dialogs while one is already open
         showingInviteDialog = true;
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Game Invite");
         alert.setHeaderText(fromUser + " invited you to a game");
 
+        // Send GAME_ACCEPT or GAME_REJECT based on the player's choice
         alert.showAndWait().ifPresent(result -> {
             if (result == ButtonType.OK) {
                 connection.sendMessage(new Message(MessageType.GAME_ACCEPT, fromUser));

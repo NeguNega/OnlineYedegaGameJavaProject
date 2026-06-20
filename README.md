@@ -1,6 +1,6 @@
 # Yedega Board Game(የደጋ ጨዋታ)
 
-A networked two- or three-player board game built with Java 21 and JavaFX. Players compete on a 3×3 or 5×5 grid, placing and then moving pieces to form a complete line — or to block every opponent from moving.
+A networked two- or three-player board game built with Java and JavaFX. Players compete on a 3×3 or 5×5 grid, placing and then moving pieces to form a complete line — or to block every opponent from moving.
 
 ---
 
@@ -119,8 +119,7 @@ The application does **not** create the database or tables automatically. You mu
 
 ```sql
 CREATE DATABASE yedega_game
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+
 
 USE yedega_game;
 
@@ -133,13 +132,13 @@ CREATE TABLE users (
 
 Default connection details (overridable via environment variables — see [Configuration](#configuration)):
 
-| Setting | Default |
-|---------|---------|
-| Host | `localhost` |
-| Port | `3306` |
-| Database | `yedega_game` |
-| User | `root` |
-| Password | `root123` |
+| Setting | Default                |
+|---------|------------------------|
+| Host | `localhost`            |
+| Port | `generated at runtime` |
+| Database | `yedega_game`          |
+| User | `root`                 |
+| Password | `root123`              |
 
 > **Note:** passwords are currently stored in plain text. Hashing (e.g. BCrypt) should be added before any public deployment.
 
@@ -233,13 +232,13 @@ Click any empty cell to place your piece.
 
 All database settings can be overridden with environment variables — no recompile needed.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `YEDEGA_DB_HOST` | `localhost` | MySQL host |
-| `YEDEGA_DB_PORT` | `3306` | MySQL port |
+| Variable | Default       | Description |
+|----------|---------------|-------------|
+| `YEDEGA_DB_HOST` | `localhost`   | MySQL host |
+| `YEDEGA_DB_PORT` | `-`           | MySQL port |
 | `YEDEGA_DB_NAME` | `yedega_game` | Database name |
-| `YEDEGA_DB_USER` | `root` | MySQL username |
-| `YEDEGA_DB_PASSWORD` | `root123` | MySQL password |
+| `YEDEGA_DB_USER` | `root`        | MySQL username |
+| `YEDEGA_DB_PASSWORD` | `root123`     | MySQL password |
 
 Example (Linux / macOS):
 ```bash

@@ -1,15 +1,15 @@
 package client;
 
-import java.net.Socket;
-import java.util.Objects;
-
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
@@ -18,23 +18,14 @@ import network.Message;
 import network.MessageType;
 import portGetter.Port;
 
-/**
- * JavaFX application entry point for the Yedega Board Game client.
- *
- * Responsible for:
- *   - Connecting to the server (port read from port.dat).
- *   - Showing the login/register screen.
- *   - Handing off to {@link LobbyView} after a successful login.
- *
- * Only one listener thread is active at a time: this class owns it during the
- * login phase and exits it as soon as LOGIN succeeds, letting LobbyView's
- * listener take sole ownership of the message queue.
- */
+import java.net.Socket;
+import java.util.Objects;
+
+
 public class MainClient extends Application {
 
     private ConnectionHandler connection;
     private Scene loginScene;
-    private Thread listenerThread;
 
     public static void main(String[] args) {
         launch();
@@ -43,6 +34,7 @@ public class MainClient extends Application {
     @Override
     public void start(Stage stage) {
 
+        // Open the TCP connection before building the UI
         connectToServer();
 
         // ---- Controls ----
@@ -58,17 +50,21 @@ public class MainClient extends Application {
         PasswordField passwordField = new PasswordField();
         passwordField.setPromptText("Enter your password");
 
-        Button loginButton    = new Button("LOGIN");
+        Button loginButton = new Button("LOGIN");
         Button registerButton = new Button("REGISTER");
 
         Label status = new Label();
-        status.setId("status"); // styled red in style.css
+        status.setId("status"); // styled red via style.css
 
         // ---- Actions ----
         loginButton.setOnAction(e -> {
             String user = usernameField.getText().trim();
             String pass = passwordField.getText();
-            if (user.isEmpty() || pass.isEmpty()) { status.setText("Fill all fields"); return; }
+            if (user.isEmpty() || pass.isEmpty()) {
+                status.setText("Fill all fields");
+                return;
+            }
+            // Send credentials as "username,password"
             connection.sendMessage(new Message(MessageType.LOGIN, user + "," + pass));
             status.setText("Logging in...");
         });
@@ -76,12 +72,15 @@ public class MainClient extends Application {
         registerButton.setOnAction(e -> {
             String user = usernameField.getText().trim();
             String pass = passwordField.getText();
-            if (user.isEmpty() || pass.isEmpty()) { status.setText("Fill all fields"); return; }
+            if (user.isEmpty() || pass.isEmpty()) {
+                status.setText("Fill all fields");
+                return;
+            }
             connection.sendMessage(new Message(MessageType.REGISTER, user + "," + pass));
             status.setText("Registering...");
         });
 
-        // ---- Layout: GridPane form with labels on the left, fields on the right ----
+        // ---- Layout: GridPane with labels on the left, input fields on the right ----
         GridPane form = new GridPane();
         form.setHgap(12);
         form.setVgap(14);
@@ -108,31 +107,22 @@ public class MainClient extends Application {
         box.setPadding(new Insets(20));
 
         Scene scene = new Scene(new BorderPane(box), 420, 360);
-        scene.getStylesheets().add(
-                Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
 
         stage.setTitle("Yedega Online Board Game");
-        stage.getIcons().add(new Image(
-                Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png"))));
+        stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("/YedegaGame.png"))));
 
         loginScene = scene;
         stage.setScene(scene);
         stage.show();
 
+        // Start the background listener for login-phase server messages
         startLoginListener(stage, usernameField, passwordField, status);
     }
 
-    /**
-     * Login-phase listener — handles only LOGIN / REGISTER / ERROR responses.
-     * Exits (returns from the thread) the moment a successful LOGIN arrives,
-     * handing sole queue ownership to LobbyView's listener.
-     * Restarted with a fresh connection each time the user logs out.
-     */
-    private void startLoginListener(Stage stage,
-                                    TextField usernameField,
-                                    PasswordField passwordField,
-                                    Label status) {
-        listenerThread = new Thread(() -> {
+
+    private void startLoginListener(Stage stage, TextField usernameField, PasswordField passwordField, Label status) {
+        Thread listenerThread = new Thread(() -> {
             while (true) {
                 Message msg = connection.takeMessage();
                 if (msg == null) continue;
@@ -141,9 +131,9 @@ public class MainClient extends Application {
 
                     case LOGIN -> {
                         Platform.runLater(() -> {
+                            // Login confirmed — build the lobby and pass a logout callback
                             LobbyView lobby = new LobbyView(connection, stage, () -> {
-                                // Logout callback: close current connection,
-                                // open a fresh one, and go back to login screen.
+                                // Logout: close the old socket, open a fresh one, return to login screen
                                 connection.close();
                                 connectToServer();
                                 usernameField.clear();
@@ -154,12 +144,13 @@ public class MainClient extends Application {
                             });
                             stage.setScene(lobby.getScene());
                         });
-                        return; // stop this listener — LobbyView takes over
+                        return; // stop this listener — LobbyView takes over from here
                     }
 
-                    case ERROR    -> Platform.runLater(() -> status.setText(String.valueOf(msg.getData())));
-                    case REGISTER -> Platform.runLater(() -> status.setText(String.valueOf(msg.getData())));
-                    default       -> {}
+                    // Display server error or registration feedback in the status label
+                    case ERROR, REGISTER -> Platform.runLater(() -> status.setText(String.valueOf(msg.getData())));
+                    default -> {
+                    }
                 }
             }
         });
@@ -167,7 +158,7 @@ public class MainClient extends Application {
         listenerThread.start();
     }
 
-    /** Opens a fresh socket connection to the server using the port from port.dat. */
+    // Reads the server port from port.dat and opens a fresh TCP socket
     private void connectToServer() {
         try {
             int port = Port.getPort();

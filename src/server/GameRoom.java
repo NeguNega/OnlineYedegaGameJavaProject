@@ -8,21 +8,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Manages a single active game between two or three players.
- *
- * The game has two phases:
- *   1. Placement — each player places pieces one per turn until all pieces are on the board.
- *   2. Movement  — players move pieces one legal step per turn.
- *
- * Win conditions:
- *   - Fill an entire row, column, or main diagonal ("straight line win").
- *   - Leave an opponent with no legal moves ("blocking win").
- *
- * Board state is broadcast to all players after every valid move.
- * The final board state is always sent before the WIN message so clients
- * can render the winning piece before the result is displayed.
- */
+/* Manages a single active game between two or three online players.
+Controls two phases: Placement (each player places pieces in turn) and
+Movement (players move pieces one legal step per turn).
+Win conditions: full row/column/diagonal ("straight line win") or blocking all opponents.
+Board state is broadcast to all players after every valid move.
+The final board state is always sent before the WIN message so clients see the winning piece first. */
+
+
 public class GameRoom {
 
     private final List<ClientHandler> players;
@@ -47,23 +40,24 @@ public class GameRoom {
         }
     }
 
-    /** Sends START_GAME to all players, broadcasts busy status, and sends the initial board. */
+    /** Sends START_GAME to each player with their player number, broadcasts busy status, and sends the initial board. */
     public void startGame() {
         for (int i = 0; i < players.size(); i++) {
             ClientHandler player = players.get(i);
             int playerNumber = i + 1;
             player.setGameRoom(this);
+            // Payload: "playerNumber|boardSize|totalPlayers"
             player.send(new Message(
                     MessageType.START_GAME,
                     playerNumber + "|" + board.getSize() + "|" + players.size()
             ));
         }
-        // Tell the lobby that these players are now busy
+        // Notify the lobby that all players in this room are now busy
         ServerState.broadcastOnlinePlayers();
         sendBoardState();
     }
 
-    /** Receives a move string from a client and routes it to the correct phase handler. */
+    /** Receives a move string from a client and routes it to the placement or movement handler. */
     public synchronized void handleMove(ClientHandler player, String data) {
         if (finished) return;
 
@@ -84,7 +78,7 @@ public class GameRoom {
 
     // ---- Placement phase ----
 
-    /** Parses "row,col" and places the current player's piece. */
+    // Parses "row,col" and places the current player's piece on the board
     private void placementMove(ClientHandler player, String data, int playerNum) {
         String[] parts = data.split(",");
         if (parts.length != 2) {
@@ -113,7 +107,7 @@ public class GameRoom {
             return;
         }
 
-        // Check if all players have placed all their pieces → switch to movement phase
+        // If all players have placed all their pieces, switch to the movement phase
         boolean allPlaced = true;
         for (int i = 1; i <= players.size(); i++) {
             if (placedCount[i] < maxPiecesPerPlayer) { allPlaced = false; break; }
@@ -129,7 +123,7 @@ public class GameRoom {
 
     // ---- Movement phase ----
 
-    /** Parses "fromRow,fromCol,toRow,toCol" and moves the current player's piece. */
+    // Parses "fromRow,fromCol,toRow,toCol" and moves the current player's piece
     private void movementMove(ClientHandler player, String data, int playerNum) {
         String[] parts = data.split(",");
         if (parts.length != 4) {
@@ -158,7 +152,7 @@ public class GameRoom {
             return;
         }
 
-        // Check if any opponent is now completely blocked → blocking win
+        // Check if any opponent is now completely blocked — blocking win condition
         for (int i = 1; i <= players.size(); i++) {
             if (i == playerNum) continue;
             if (!board.hasMoves(i)) {
@@ -173,10 +167,8 @@ public class GameRoom {
 
     // ---- Game end ----
 
-    /**
-     * Called when a player voluntarily leaves mid-game.
-     * The remaining player(s) win automatically.
-     */
+    /* Called when a player voluntarily leaves mid-game.
+    The remaining player(s) automatically win and all players' game rooms are cleared. */
     public synchronized void leaveGame(ClientHandler quitter) {
         if (finished) return;
 
@@ -197,19 +189,17 @@ public class GameRoom {
             player.setGameRoom(null);
         }
 
-        // Tell the lobby that these players are available again
+        // Mark all players as available again in the lobby
         ServerState.broadcastOnlinePlayers();
     }
 
-    /**
-     * Ends the game with a declared winner.
-     * The final board state is broadcast first so clients render the
-     * winning piece before the WIN message arrives.
-     */
+    /* Ends the game with a declared winner.
+    Broadcasts the final board state before the WIN message so clients render
+    the winning piece before the result text appears. */
     private void finishGame(int winnerPlayerNumber, String reason, int[][] winningLine) {
         finished = true;
 
-        // Send final board before the win message so the winning piece is visible
+        // Send the final board state before the win message so the winning piece is visible
         sendBoardState();
 
         String lineData = serializeLine(winningLine);
@@ -226,12 +216,13 @@ public class GameRoom {
             player.setGameRoom(null);
         }
 
-        // Tell the lobby that these players are available again
+        // Mark all players as available again in the lobby
         ServerState.broadcastOnlinePlayers();
     }
 
     // ---- Helpers ----
 
+    // Serialises board state as "v v v;v v v;...|turn|placementPhase" for GAME_STATE messages
     private void sendBoardState() {
         String data = boardToString(board.getGrid())
                 + "|" + currentTurn
@@ -239,6 +230,7 @@ public class GameRoom {
         broadcast(new Message(MessageType.GAME_STATE, data));
     }
 
+    // Advances the turn to the next player number, wrapping around after the last player
     private void switchTurn() {
         currentTurn = (currentTurn % players.size()) + 1;
     }
@@ -249,7 +241,7 @@ public class GameRoom {
         }
     }
 
-    /** Serialises the grid as "v v v;v v v;..." (rows separated by ';'). */
+    // Serialises the grid rows as "v v v;v v v;..." where ';' separates rows
     private String boardToString(int[][] grid) {
         StringBuilder sb = new StringBuilder();
         for (int[] row : grid) {
@@ -259,7 +251,7 @@ public class GameRoom {
         return sb.toString();
     }
 
-    /** Serialises winning line coordinates as "r0,c0;r1,c1;...". */
+    // Serialises winning line coordinates as "r0,c0;r1,c1;..." for the WIN message payload
     private String serializeLine(int[][] line) {
         if (line == null || line.length == 0) return "";
         StringBuilder sb = new StringBuilder();

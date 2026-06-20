@@ -6,13 +6,7 @@ import network.MessageType;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Shared server state — connected players, matchmaking queues, and pending invites.
- *
- * All public methods are synchronised on {@code ServerState.class} (or on the
- * synchronized list) to be safe for concurrent access from multiple
- * {@link ClientHandler} threads.
- */
+
 public class ServerState {
 
     // target username -> FIFO queue of requester usernames
@@ -25,14 +19,9 @@ public class ServerState {
     // Matchmaking queues keyed by mode string, e.g. "3-2" or "5-3"
     public static final Map<String, List<ClientHandler>> waitingByMode = new HashMap<>();
 
-    private ServerState() {}
 
-    // ---- Connected players ----
-
-    /**
-     * Adds a newly logged-in client and broadcasts the updated player list.
-     * Silently ignores duplicate usernames (prevents double-login).
-     */
+    /* Adds a newly authenticated client and broadcasts the updated player list.
+    Silently ignores duplicate usernames to prevent a client from logging in twice. */
     public static synchronized void addConnected(ClientHandler client) {
         for (ClientHandler c : connectedClients) {
             if (c.getUsername() != null && c.getUsername().equals(client.getUsername())) return;
@@ -41,10 +30,8 @@ public class ServerState {
         broadcastOnlinePlayers();
     }
 
-    /**
-     * Removes a disconnecting client, cancels any of their pending invites,
-     * and broadcasts the updated player list.
-     */
+    /* Removes a disconnecting client, cancels any invites they are involved in,
+    and broadcasts the updated player list to remaining clients. */
     public static synchronized void removeConnected(ClientHandler client) {
         connectedClients.remove(client);
         cancelInvitesFor(client.getUsername());
@@ -58,13 +45,10 @@ public class ServerState {
         }
     }
 
-    // ---- Invite management ----
 
-    /**
-     * Queues an invite from {@code requesterUsername} to {@code targetUsername}.
-     * Returns {@code false} if the target is not found or is already in a game.
-     * Duplicate invites from the same requester are silently ignored.
-     */
+
+    /* Queues an invite from requesterUsername to targetUsername.
+    Returns false if the target is not found, is in a game, or the invite already exists. */
     public static synchronized boolean addInvite(String targetUsername, String requesterUsername) {
         ClientHandler target = getClientByUsername(targetUsername);
         if (target == null || target.isInGame()) return false;
@@ -73,20 +57,14 @@ public class ServerState {
         return true;
     }
 
-    /**
-     * Returns (without removing) the first pending requester for the target,
-     * or {@code null} if there are none.
-     */
+    // Returns (without removing) the first pending requester for the target, or null if none
     public static synchronized String peekInvite(String targetUsername) {
         List<String> queue = pendingInvites.get(targetUsername);
         if (queue == null || queue.isEmpty()) return null;
         return queue.get(0);
     }
 
-    /**
-     * Removes a specific requester from the target's invite queue.
-     * Used after a rejection or a stale accept.
-     */
+    // Removes a specific requester from the target's invite queue after a rejection or stale accept
     public static synchronized void removeInvite(String targetUsername, String requesterUsername) {
         List<String> queue = pendingInvites.get(targetUsername);
         if (queue != null) {
@@ -95,14 +73,12 @@ public class ServerState {
         }
     }
 
-    /**
-     * Cancels all invites involving the given username (as either target or requester)
-     * and notifies affected requesters with an error message.
-     */
+    /* Cancels all invites involving the given username (as target or requester)
+    and notifies any affected requesters with an error message. */
     public static synchronized void cancelInvitesFor(String username) {
         if (username == null) return;
 
-        // Cancel all invites where this user is the target
+        // Cancel all invites where this user is the target and notify each requester
         List<String> asTarget = pendingInvites.remove(username);
         if (asTarget != null) {
             for (String requester : asTarget) {
@@ -120,17 +96,15 @@ public class ServerState {
 
     // ---- Matchmaking ----
 
-    /** Returns (creating if absent) the waiting queue for the given mode key. */
+    // Returns (creating if absent) the waiting queue for the given mode key e.g. "3-2" or "5-3"
     public static synchronized List<ClientHandler> queueForMode(String modeKey) {
         return waitingByMode.computeIfAbsent(modeKey, k -> new ArrayList<>());
     }
 
     // ---- Broadcast ----
 
-    /**
-     * Sends each connected client a fresh player list, excluding themselves.
-     * Each entry is formatted as "username:available" or "username:busy".
-     */
+    /* Sends each connected client a fresh player list excluding themselves.
+    Each entry is "username:available" or "username:busy". */
     public static void broadcastOnlinePlayers() {
         List<ClientHandler> snapshot = snapshotConnected();
         for (ClientHandler client : snapshot) {
@@ -149,7 +123,7 @@ public class ServerState {
         }
     }
 
-    /** Looks up a connected client by username, or returns {@code null}. */
+    // Looks up a connected client by username; returns null if not found
     public static ClientHandler getClientByUsername(String username) {
         for (ClientHandler client : snapshotConnected()) {
             if (client.getUsername() != null && client.getUsername().equals(username)) return client;

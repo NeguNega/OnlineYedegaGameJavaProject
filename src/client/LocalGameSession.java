@@ -2,19 +2,12 @@ package client;
 
 import server.Board;
 
-/**
- * Manages a local (offline) game session against a simple AI opponent.
- *
- * Player 1 is always the human; players 2 (and optionally 3) are controlled
- * by a trivial AI that places/moves to the first available legal position.
- *
- * The session drives {@link GameView} by calling its public update methods
- * directly. Board state is serialised in the same format as the server so
- * {@link GameView#updateBoard} can be reused without modification.
- *
- * The final board state is always pushed to GameView before the win result,
- * so the winning piece is visible before the result text appears.
- */
+/* Manages an offline game session against a simple AI opponent.
+Player 1 is the human; players 2 and 3 are controlled by a trivial AI that picks the first legal move.
+Board state is serialised in the same "v v v;...|turn|phase" format used by the server
+so GameView.updateBoard can be reused without modification.
+The final board state is always pushed to GameView before the win result to make
+the winning piece visible before the result text appears. */
 public class LocalGameSession {
 
     private final Board board;
@@ -36,7 +29,7 @@ public class LocalGameSession {
 
     public void setGameView(GameView gameView) { this.gameView = gameView; }
 
-    /** Resets state and starts the game from the beginning. */
+    /** Resets game state and initialises the view for a fresh game. */
     public void start() {
         resetGameState();
         if (gameView == null) return;
@@ -44,11 +37,11 @@ public class LocalGameSession {
         gameView.setPlacementPhase(true);
         gameView.updateBoard(currentBoardState());
         gameView.setStatus("Local play: your turn");
-        // If the AI goes first for some reason, kick it off
+        // Kick off the AI if it happens to go first
         if (currentTurn != 1) performAiTurn();
     }
 
-    /** Resets and restarts — called when the player clicks Replay. */
+    /** Resets and restarts the game — called when the player clicks Replay. */
     public void requestReplay() {
         resetGameState();
         if (gameView == null) return;
@@ -59,10 +52,8 @@ public class LocalGameSession {
         if (currentTurn != 1) performAiTurn();
     }
 
-    /**
-     * Processes a move from the human player (player 1).
-     * Placement data: "row,col"   |   Movement data: "fromRow,fromCol,toRow,toCol"
-     */
+    /* Processes a move from the human player (player 1).
+    Placement format: "row,col" | Movement format: "fromRow,fromCol,toRow,toCol" */
     public void handleMove(String data) {
         if (finished || gameView == null) return;
         if (currentTurn != 1) { gameView.setStatus("Not your turn"); return; }
@@ -71,6 +62,7 @@ public class LocalGameSession {
                 ? handlePlacement(data)
                 : handleMovement(data);
 
+        // Advance to the AI's turn only if the human move succeeded and the game is still on
         if (!success || finished) return;
 
         nextTurn();
@@ -95,8 +87,10 @@ public class LocalGameSession {
         if (!board.place(row, col, 1)) { gameView.setStatus("Invalid placement"); return false; }
         placedCount[1]++;
 
+        // Check if placing this piece completed a winning line
         if (board.checkWin(1)) { finishGame(1, "Straight line win", board.getWinningLine(1)); return false; }
 
+        // If every player has placed all their pieces, switch to the movement phase
         if (allPlayersPlaced()) {
             placementPhase = false;
             gameView.setPlacementPhase(false);
@@ -121,6 +115,7 @@ public class LocalGameSession {
         }
 
         if (!board.move(fr, fc, tr, tc, 1)) { gameView.setStatus("Invalid move"); return false; }
+        // Check straight-line win then blocking win after the move
         if (board.checkWin(1)) { finishGame(1, "Straight line win", board.getWinningLine(1)); return false; }
         if (anyOpponentHasNoMoves(1)) { finishGame(1, "Blocking win", null); return false; }
         return true;
@@ -129,6 +124,7 @@ public class LocalGameSession {
     // ---- Turn management ----
 
     private void nextTurn() {
+        // Rotate to the next player number (wraps around after the last player)
         currentTurn = (currentTurn % totalPlayers) + 1;
         if (currentTurn == 1) {
             gameView.setStatus("Your turn");
@@ -140,7 +136,7 @@ public class LocalGameSession {
 
     // ---- AI ----
 
-    /** Executes the AI's turn for {@code currentTurn}. Trivial: picks the first legal move. */
+    // Executes the AI's turn for the current player; picks the first legal placement or move
     private void performAiTurn() {
         if (finished || gameView == null || currentTurn == 1) return;
 
@@ -149,7 +145,7 @@ public class LocalGameSession {
                 : performAiMovement(currentTurn);
 
         if (!moveMade) {
-            // AI has no moves — the previous player wins
+            // AI is completely blocked — the previous player wins by blocking
             finishGame(previousPlayer(), "Blocking win", null);
             return;
         }
@@ -162,6 +158,7 @@ public class LocalGameSession {
             finishGame(currentTurn, "Blocking win", null);
             return;
         }
+        // All pieces placed by everyone — switch to movement phase
         if (placementPhase && allPlayersPlaced()) {
             placementPhase = false;
             gameView.setPlacementPhase(false);
@@ -170,7 +167,7 @@ public class LocalGameSession {
         nextTurn();
     }
 
-    /** Places the AI's piece in the first empty cell found. */
+    /** Places the AI's piece in the first empty cell found on the board. */
     private boolean performAiPlacement(int playerNum) {
         for (int r = 0; r < board.getSize(); r++) {
             for (int c = 0; c < board.getSize(); c++) {
@@ -202,15 +199,13 @@ public class LocalGameSession {
 
     // ---- Win / finish ----
 
-    /**
-     * Ends the game. Pushes the final board state first so the winning piece
-     * is rendered before the result text and win-line highlight appear.
-     */
+    /* Ends the game. Pushes the final board state first so the winning piece is rendered
+    before the result text and win-line highlight appear in the view. */
     private void finishGame(int winner, String reason, int[][] winningLine) {
         if (finished || gameView == null) return;
         finished = true;
 
-        // Show final board before the result so the winning piece is visible
+        // Render the final board state before showing the result
         gameView.updateBoard(currentBoardState());
 
         gameView.setStatus(winner == 1
@@ -223,6 +218,7 @@ public class LocalGameSession {
 
     // ---- Helpers ----
 
+    // Returns true only when every player has placed all their required pieces
     private boolean allPlayersPlaced() {
         for (int i = 1; i <= totalPlayers; i++) {
             if (placedCount[i] < maxPiecesPerPlayer) return false;
@@ -230,6 +226,7 @@ public class LocalGameSession {
         return true;
     }
 
+    // Returns true if any opponent of currentPlayer has zero legal moves left
     private boolean anyOpponentHasNoMoves(int currentPlayer) {
         for (int i = 1; i <= totalPlayers; i++) {
             if (i != currentPlayer && !board.hasMoves(i)) return true;
@@ -246,7 +243,7 @@ public class LocalGameSession {
         if (gameView != null) gameView.updateBoard(currentBoardState());
     }
 
-    /** Serialises the board as "v v v;v v v;...|turn|placementPhase". */
+    // Serialises the board grid as "v v v;v v v;...|turn|placementPhase"
     private String currentBoardState() {
         StringBuilder sb = new StringBuilder();
         for (int[] row : board.getGrid()) {
@@ -257,7 +254,7 @@ public class LocalGameSession {
         return sb.toString();
     }
 
-    /** Serialises winning line coordinates as "r0,c0;r1,c1;...". */
+    // Serialises winning line coordinates as "r0,c0;r1,c1;..."
     private String serializeLine(int[][] line) {
         if (line == null || line.length == 0) return "";
         StringBuilder sb = new StringBuilder();
@@ -268,6 +265,7 @@ public class LocalGameSession {
         return sb.toString();
     }
 
+    // Clears all mutable game state so start() and requestReplay() begin from scratch
     private void resetGameState() {
         finished       = false;
         placementPhase = true;

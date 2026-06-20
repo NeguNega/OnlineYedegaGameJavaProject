@@ -1,17 +1,10 @@
 package server;
 
-/**
- * Represents the Yedega game board.
- *
- * The grid is a 2D int array where each cell holds:
- *   0 = empty, 1 = player 1, 2 = player 2, 3 = player 3
- *
- * Supports piece placement, movement, win detection, and legal-move checking.
- * Movement rules:
- *   - Orthogonal (up/down/left/right) one step: always allowed.
- *   - Diagonal one step: only on the two main board diagonals
- *     (top-left→bottom-right and top-right→bottom-left).
- */
+/* Represents the Yedega game board and enforces all movement rules.
+The grid is a 2D int array: 0 = empty, 1-3 = player number.
+Supports piece placement, one-step movement, win detection (full row/column/diagonal),
+and legal-move availability checking.
+Diagonal moves are only allowed on the two main board diagonals. */
 public class Board {
 
     private final int size;
@@ -29,10 +22,7 @@ public class Board {
     // PLACE PIECE
     // -------------------
 
-    /**
-     * Places a player's piece at (row, col).
-     * @return {@code true} if the cell was empty and inside the board.
-     */
+    // Places a player's piece at (row, col); returns false if out of bounds or cell is occupied
     public boolean place(int row, int col, int player) {
         if (!insideBoard(row, col)) return false;
         if (grid[row][col] != 0) return false;
@@ -44,14 +34,11 @@ public class Board {
     // MOVE PIECE
     // -------------------
 
-    /**
-     * Moves the player's piece from (fromRow, fromCol) to (toRow, toCol).
-     * Validates ownership, destination vacancy, and legal step rules.
-     * @return {@code true} if the move was applied.
-     */
+    /* Moves the player's piece from (fromRow,fromCol) to (toRow,toCol).
+    Validates ownership, destination vacancy, and the legal-step rules before applying the move. */
     public boolean move(int fromRow, int fromCol, int toRow, int toCol, int player) {
         if (!insideBoard(fromRow, fromCol) || !insideBoard(toRow, toCol)) return false;
-        if (grid[fromRow][fromCol] != player) return false; // must own the piece
+        if (grid[fromRow][fromCol] != player) return false; // player must own the piece
         if (grid[toRow][toCol] != 0) return false;          // destination must be empty
         if (!isLegalStep(fromRow, fromCol, toRow, toCol)) return false;
 
@@ -64,15 +51,13 @@ public class Board {
     // WIN DETECTION
     // -------------------
 
-    /** Returns {@code true} if the player has a full row, column, or main diagonal. */
+    // Returns true if the player owns an entire row, column, or main diagonal
     public boolean checkWin(int player) {
         return getWinningLine(player) != null;
     }
 
-    /**
-     * Returns the winning line as an array of [row, col] pairs, or {@code null}
-     * if the player has not won yet. Checks rows, columns, and both main diagonals.
-     */
+    /* Returns the winning line as [row,col] pairs, or null if the player has not won yet.
+    Checks all rows, all columns, then both main diagonals in order. */
     public int[][] getWinningLine(int player) {
 
         // Check each row
@@ -130,7 +115,7 @@ public class Board {
     // LEGAL MOVE CHECK
     // -------------------
 
-    /** Returns {@code true} if the player has at least one legal move available. */
+    // Returns true if the player has at least one legal move on the board
     public boolean hasMoves(int player) {
         for (int r = 0; r < size; r++) {
             for (int c = 0; c < size; c++) {
@@ -150,19 +135,13 @@ public class Board {
         return false;
     }
 
-    // -------------------
-    // HELPERS
-    // -------------------
 
     private boolean insideBoard(int row, int col) {
         return row >= 0 && row < size && col >= 0 && col < size;
     }
 
-    /**
-     * Validates whether a single step from (fromRow, fromCol) to (toRow, toCol) is legal.
-     * Orthogonal steps are always allowed. Diagonal steps are only allowed when both
-     * the source and destination sit on the same main board diagonal.
-     */
+    /* Validates a single step: orthogonal moves are always legal;
+    diagonal moves are only legal when both cells sit on the same main board diagonal. */
     private boolean isLegalStep(int fromRow, int fromCol, int toRow, int toCol) {
         int dr = Math.abs(fromRow - toRow);
         int dc = Math.abs(fromCol - toCol);

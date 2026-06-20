@@ -2,12 +2,9 @@ package network;
 
 import java.io.Serializable;
 
-/**
- * Generic network message exchanged between client and server.
- * Every message carries a {@link MessageType} that identifies its purpose
- * and an optional {@code data} payload (usually a String).
- * Implements Serializable so it can be sent over an ObjectOutputStream.
- */
+/* Generic network message exchanged between client and server.
+Carries a MessageType that identifies its purpose and an optional Object payload (usually a String).
+Implements Serializable so it can be sent over an ObjectOutputStream/ObjectInputStream stream. */
 public class Message implements Serializable {
 
     private MessageType type;
@@ -18,9 +15,13 @@ public class Message implements Serializable {
         this.data = data;
     }
 
-    public MessageType getType() { return type; }
-    public void setType(MessageType type) { this.type = type; }
+    public MessageType getType() {
+        return type;
+    }
 
-    public Object getData() { return data; }
-    public void setData(Object data) { this.data = data; }
+
+    public Object getData() {
+        return data;
+    }
+
 }

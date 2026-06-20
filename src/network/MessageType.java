@@ -2,47 +2,36 @@ package network;
 
 import java.io.Serializable;
 
-/**
- * All message types that can be sent between client and server.
- *
- * Auth:        LOGIN, REGISTER
- * Matchmaking: JOIN_GAME, START_GAME, LEAVE_GAME
- * Gameplay:    MOVE, GAME_STATE, PHASE_CHANGE, WIN
- * Invites:     GAME_REQUEST, GAME_ACCEPT, GAME_REJECT
- * Lobby:       GET_PLAYERS
- * General:     ERROR, DISCONNECT
- *
- * Note: CHAT is reserved for a future chat feature and is not yet implemented.
- */
+/* All message types used by the client-server protocol.
+Each constant identifies the purpose of a Message so both sides know how to handle the payload.
+Implements Serializable because MessageType is carried inside the serialized Message object. */
 public enum MessageType implements Serializable {
 
-    // --- Auth ---
+    //  Authunticaion
     LOGIN,
     REGISTER,
 
-    // --- Gameplay ---
+    //  Gameplay
     MOVE,
     START_GAME,
     GAME_STATE,
     PHASE_CHANGE,
     WIN,
 
-    // --- Matchmaking ---
+    // Matchmaking
     JOIN_GAME,
     LEAVE_GAME,
 
-    // --- Lobby ---
+    // Lobby
     GET_PLAYERS,
 
-    // --- Invites ---
+    // Invites
     GAME_REQUEST,
     GAME_ACCEPT,
     GAME_REJECT,
 
-    // --- General ---
+    // General
     ERROR,
     DISCONNECT,
 
-    // --- Reserved (not yet implemented) ---
-    CHAT
 }

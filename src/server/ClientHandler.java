@@ -8,14 +8,10 @@ import network.MessageType;
 import java.net.Socket;
 import java.util.List;
 
-/**
- * Handles all communication with a single connected client.
- *
- * Runs on its own thread (from MainServer's thread pool). Reads messages from
- * the client in a loop and dispatches them to the appropriate handler method.
- * On disconnection (clean or abrupt) it removes itself from ServerState and
- * cancels any pending invites.
- */
+/* Handles all communication with a single connected client on a dedicated thread.
+Processes every incoming message type: authentication, matchmaking, moves, invites, and disconnect.
+Delegates game logic to GameRoom and shared state to ServerState.
+On disconnect, cleans up queues and removes the client from the connected list. */
 public class ClientHandler implements Runnable {
 
     private final ConnectionHandler connection;
@@ -26,45 +22,50 @@ public class ClientHandler implements Runnable {
         this.connection = new ConnectionHandler(socket);
     }
 
-    public String getUsername() { return username; }
+    public String getUsername() {
+        return username;
+    }
 
-    public void setGameRoom(GameRoom gameRoom) { this.gameRoom = gameRoom; }
+    public void setGameRoom(GameRoom gameRoom) {
+        this.gameRoom = gameRoom;
+    }
 
-    /** Returns {@code true} while this client is inside an active GameRoom. */
-    public boolean isInGame() { return gameRoom != null; }
+    // Returns true while this client is inside an active GameRoom
+    public boolean isInGame() {
+        return gameRoom != null;
+    }
 
     @Override
     public void run() {
         try {
             while (true) {
+                // takeMessage() blocks until a message arrives or the connection closes
                 Message message = connection.takeMessage();
-                if (message == null) break; // connection closed
+                if (message == null) break; // null means the connection was closed
 
                 switch (message.getType()) {
-                    case LOGIN       -> login(message);
-                    case REGISTER    -> register(message);
-                    case JOIN_GAME   -> joinGame(message);
-                    case MOVE        -> onMove(message);
-                    case LEAVE_GAME  -> onLeaveGame();
+                    case LOGIN -> login(message);
+                    case REGISTER -> register(message);
+                    case JOIN_GAME -> joinGame(message);
+                    case MOVE -> onMove(message);
+                    case LEAVE_GAME -> onLeaveGame();
                     case GET_PLAYERS -> sendPlayers();
                     case GAME_REQUEST -> handleGameRequest(message);
-                    case GAME_ACCEPT  -> handleGameAccept(message);
-                    case GAME_REJECT  -> handleGameReject(message);
-                    case DISCONNECT  -> {
+                    case GAME_ACCEPT -> handleGameAccept(message);
+                    case GAME_REJECT -> handleGameReject(message);
+                    case DISCONNECT -> {
                         onLeaveGame();
                         connection.close();
                         return;
                     }
-                    default -> {} // unknown message type — ignore
+                    default -> {} // unknown message type — silently ignored
                 }
             }
         } finally {
             // Always clean up regardless of how the loop exits
             leaveQueues();
             ServerState.removeConnected(this);
-            System.out.println("Disconnected: " + username
-                    + " | Online: " + ServerState.snapshotConnected()
-                    .stream().map(ClientHandler::getUsername).toList());
+            System.out.println("Disconnected: " + username + " | Online: " + ServerState.snapshotConnected().stream().map(ClientHandler::getUsername).toList());
             connection.close();
         }
     }
@@ -82,7 +83,7 @@ public class ClientHandler implements Runnable {
             return;
         }
 
-        String user     = parts[0].trim();
+        String user = parts[0].trim();
         String password = parts[1];
 
         if (user.isBlank() || password.isBlank()) {
@@ -95,11 +96,10 @@ public class ClientHandler implements Runnable {
             return;
         }
 
+        // Register as authenticated and notify all clients of the updated player list
         this.username = user;
         ServerState.addConnected(this);
-        System.out.println("Logged in: " + username
-                + " | Online: " + ServerState.snapshotConnected()
-                .stream().map(ClientHandler::getUsername).toList());
+        System.out.println("Logged in: " + username + " | Online: " + ServerState.snapshotConnected().stream().map(ClientHandler::getUsername).toList());
         send(new Message(MessageType.LOGIN, "Login successful"));
     }
 
@@ -111,7 +111,7 @@ public class ClientHandler implements Runnable {
             return;
         }
 
-        String user     = parts[0].trim();
+        String user = parts[0].trim();
         String password = parts[1];
 
         if (user.isBlank() || password.isBlank()) {
@@ -129,11 +129,9 @@ public class ClientHandler implements Runnable {
 
     // ---- Matchmaking ----
 
-    /**
-     * Joins (or creates) a matchmaking queue for the requested board/player mode.
-     * When enough players are queued, a GameRoom is started immediately.
-     * Data format: "boardSize,totalPlayers" e.g. "3,2" or "5,3".
-     */
+    /* Joins or creates a matchmaking queue for the requested mode (boardSize,totalPlayers).
+    When enough players are queued, a GameRoom is started immediately.
+    Expected data format: "boardSize,totalPlayers" e.g. "3,2" or "5,3". */
     private void joinGame(Message message) {
         if (username == null || username.isBlank()) {
             send(new Message(MessageType.ERROR, "Login first"));
@@ -153,7 +151,7 @@ public class ClientHandler implements Runnable {
 
         int boardSize, totalPlayers;
         try {
-            boardSize    = Integer.parseInt(parts[0].trim());
+            boardSize = Integer.parseInt(parts[0].trim());
             totalPlayers = Integer.parseInt(parts[1].trim());
         } catch (NumberFormatException e) {
             send(new Message(MessageType.ERROR, "Invalid mode values"));
@@ -180,6 +178,7 @@ public class ClientHandler implements Runnable {
             List<ClientHandler> queue = ServerState.queueForMode(modeKey);
             if (!queue.contains(this)) queue.add(this);
 
+            // If the queue has enough players, take them out and start a game
             if (queue.size() >= totalPlayers) {
                 List<ClientHandler> startPlayers = List.copyOf(queue.subList(0, totalPlayers));
                 queue.subList(0, totalPlayers).clear();
@@ -207,7 +206,7 @@ public class ClientHandler implements Runnable {
         if (gameRoom != null) gameRoom.leaveGame(this);
     }
 
-    /** Removes this client from all matchmaking queues (called on disconnect). */
+    // Removes this client from all matchmaking queues — called on disconnect
     private void leaveQueues() {
         synchronized (ServerState.class) {
             for (List<ClientHandler> queue : ServerState.waitingByMode.values()) {
@@ -218,11 +217,8 @@ public class ClientHandler implements Runnable {
 
     // ---- Invite system ----
 
-    /**
-     * Sends a game invite to the target player.
-     * The invite is queued on the server; the target sees it only after
-     * dismissing any prior invite dialog.
-     */
+    /* Sends a game invite to the target player.
+    Invites are queued per-target; the next one is delivered only after the current one is resolved. */
     private void handleGameRequest(Message message) {
         String targetUsername = String.valueOf(message.getData());
         ClientHandler target = ServerState.getClientByUsername(targetUsername);
@@ -241,8 +237,7 @@ public class ClientHandler implements Runnable {
             return;
         }
 
-        // Only forward to the target if this is their first pending invite
-        // (if they already have one open, the server will send this after the first resolves)
+        // Only forward the invite to the target if no other invite dialog is already showing
         if (this.username.equals(ServerState.peekInvite(targetUsername))) {
             target.send(new Message(MessageType.GAME_REQUEST, this.username));
         }
@@ -250,11 +245,8 @@ public class ClientHandler implements Runnable {
         send(new Message(MessageType.JOIN_GAME, "Invite sent to " + targetUsername));
     }
 
-    /**
-     * Accepts an invite and starts a game room.
-     * Fully synchronised to prevent two simultaneous accepts from creating
-     * duplicate rooms.
-     */
+    /* Accepts an invite and starts a game room.
+    Fully synchronised to prevent two simultaneous accepts from creating duplicate rooms. */
     private void handleGameAccept(Message message) {
         String requesterUsername = String.valueOf(message.getData());
 
@@ -273,7 +265,7 @@ public class ClientHandler implements Runnable {
                 return;
             }
 
-            // Accept consumed — cancel all remaining invites for this player
+            // Accept consumed — cancel all other pending invites for this player
             ServerState.cancelInvitesFor(this.username);
 
             GameRoom room = new GameRoom(List.of(requester, this), 3);
@@ -283,7 +275,7 @@ public class ClientHandler implements Runnable {
         }
     }
 
-    /** Rejects an invite, notifies the requester, and forwards the next queued invite if any. */
+    // Rejects an invite, notifies the requester, and forwards the next queued invite if any
     private void handleGameReject(Message message) {
         String requesterUsername = String.valueOf(message.getData());
         ServerState.removeInvite(this.username, requesterUsername);
@@ -296,7 +288,7 @@ public class ClientHandler implements Runnable {
         sendNextPendingInvite();
     }
 
-    /** Forwards the next queued invite to this client, if one exists. */
+    // Delivers the next pending invite to this client after the previous one was resolved
     private void sendNextPendingInvite() {
         String next = ServerState.peekInvite(this.username);
         if (next != null) this.send(new Message(MessageType.GAME_REQUEST, next));
@@ -304,15 +296,13 @@ public class ClientHandler implements Runnable {
 
     // ---- Lobby ----
 
-    /** Sends the current online player list (excluding self) directly to this client. */
+    // Builds and sends the current online player list (excluding self) to this client
     private void sendPlayers() {
         StringBuilder sb = new StringBuilder();
         for (ClientHandler client : ServerState.snapshotConnected()) {
             if (client == this || client.getUsername() == null) continue;
             if (sb.length() > 0) sb.append(",");
-            sb.append(client.getUsername())
-              .append(":")
-              .append(client.isInGame() ? "busy" : "available");
+            sb.append(client.getUsername()).append(":").append(client.isInGame() ? "busy" : "available");
         }
         send(new Message(MessageType.GET_PLAYERS, sb.toString()));
     }
